@@ -22,7 +22,6 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   exportProject: id => call('exportProject', id), preview: id => call('preview', id),
   exportBackup: value => call('exportBackup', value),
   importBackup: () => call('importBackup'), research: value => call('research', value),
-  chooseCoder: value => call('chooseCoder', value),
   windowAction: action => call('windowAction', action),
   projects: () => call('projects'), deleteProject: id => call('deleteProject', id), projectCommand: value => call('projectCommand', value),
   importProject: () => call('importProject')

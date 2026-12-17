@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>AtlasChat</title>
-<meta name="description" content="Atlas — private local AI powered by Atlas 7.5." />
+<meta name="description" content="Atlas — private local AI powered by Chord 3." />
 <link rel="stylesheet" href="./atlas-ui.css" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <meta name="theme-color" content="#202020" />
@@ -141,10 +141,9 @@
         </section>
         <button type="button" class="intelligence-trigger" id="intelligenceTrigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="intelligencePopover">Intelligence</button>
         <section class="intelligence-popover" id="intelligencePopover" role="dialog" aria-label="Intelligence settings" hidden>
-          <header class="intelligence-head"><div><small>CONTEXT</small><strong id="intelligenceProfileTitle">Atlas 7.5</strong></div><button type="button" id="intelligenceClose" aria-label="Save and close">×</button></header>
+          <header class="intelligence-head"><div><small>CONTEXT</small><strong id="intelligenceProfileTitle">Chord 3</strong></div><button type="button" id="intelligenceClose" aria-label="Save and close">×</button></header>
           <div class="intelligence-profile-tabs" id="intelligenceProfileTabs" role="tablist" aria-label="Model context profile" hidden>
-            <button type="button" role="tab" data-context-profile="apex-ultra" aria-selected="true">Atlas 7.5</button>
-            <button type="button" role="tab" data-context-profile="ultra-code" aria-selected="false">Atlas 7.5 Code</button>
+            <button type="button" role="tab" data-context-profile="apex-ultra" aria-selected="true">Chord 3</button>
           </div>
           <div class="intelligence-value"><span>Context</span><strong id="intelligenceValue">Standard (4K)</strong></div>
           <div class="intelligence-slider" id="intelligenceSliderWrap" data-level="0">
@@ -160,10 +159,8 @@
           <p class="model-picker-notice" id="modelPickerNotice" role="status" hidden></p>
           <div class="model-picker-body">
             <div class="model-simple-list">
-              <button type="button" class="model-option" data-model-choice="ultra-code" aria-pressed="false"><span>Atlas 7.5 Code</span><svg class="model-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></button>
-              <button type="button" class="model-option" data-model-choice="apex-ultra" aria-pressed="false"><span>Atlas 7.5</span><svg class="model-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></button>
-              <button type="button" class="model-option" data-model-choice="forge" aria-pressed="false"><span>Atlas 7.5 Mini</span><svg class="model-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></button>
-              <button type="button" class="model-option" data-model-choice="poem3" aria-pressed="false"><span>Image 1.1</span><svg class="model-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></button>
+              <button type="button" class="model-option" data-model-choice="apex-ultra" aria-pressed="false"><span>Chord 3</span><small>For harder tasks</small><svg class="model-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></button>
+              <button type="button" class="model-option" data-model-choice="forge" aria-pressed="false"><span>Echo 3</span><small>Quick everyday help</small><svg class="model-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></button>
             </div>
           </div>
         </section>
@@ -285,7 +282,7 @@
     <details class="technical-details"><summary>Technical details</summary>
       <dl class="info-grid">
         <div class="info-row"><dt>Version</dt><dd>Atlas · CHAT-B24</dd></div>
-        <div class="info-row"><dt>Engine</dt><dd id="aboutEngine">Atlas 7.5 · WebLLM / MLC · WebGPU</dd></div>
+        <div class="info-row"><dt>Engine</dt><dd id="aboutEngine">Chord 3 · WebLLM / MLC · WebGPU</dd></div>
         <div class="info-row"><dt>Context</dt><dd>4K tokens, with summaries of earlier turns. Your full transcript is saved.</dd></div>
         <div class="info-row"><dt>Storage</dt><dd>Schema v1 · chats and memory are saved independently of app updates.</dd></div>
       </dl>
@@ -362,6 +359,7 @@
           </div>
           <p class="model-status" id="modelStatus" role="status"></p>
         </div>
+        <section class="settings-card model-context-card" id="settingsModelContext" aria-labelledby="modelContextTitle" hidden></section>
         <details class="technical-details" id="fallbackDetails" hidden><summary>Why did Atlas switch?</summary><p id="fallbackReason"></p></details>
       </section>
       <section class="settings-pane" id="settingsPaneProjects" role="tabpanel" aria-labelledby="settingsTabProjects" tabindex="0" hidden>
@@ -440,6 +438,7 @@
 <script src="./atlas-inline-ui.js"></script>
 <script src="./atlas-native.js"></script>
 <script src="./atlas-poem3.js"></script>
+<script src="./atlas-image-tool.js"></script>
 <script src="./atlas-files.js"></script>
 <script>
 (() => {
@@ -706,15 +705,13 @@
   function normalizeFontChoice(choice,fallback){return Object.prototype.hasOwnProperty.call(FONT_FAMILY_STACKS,choice)?choice:fallback;}
   const MIGRATION_KEY = "apex.migration.v1";
   const RUNTIME_READY_KEY = window.atlasDesktop?"atlas.native.75.v1.ready":"atlas.webllm.quality.v2.ready";
-  const ULTRA_CODE_MODEL_ID="atlas-native-code";
   const CONTEXT_OPTIONS={
     fixed:[{name:"Standard",tokens:8192}],
     "apex-pro":[{name:"Standard",tokens:8192},{name:"Expanded",tokens:9216},{name:"High",tokens:10240}],
-    "apex-ultra":[{name:"Standard",tokens:10240},{name:"Expanded",tokens:16384},{name:"High",tokens:36864}],
-    "ultra-code":[{name:"Standard",tokens:24576},{name:"Expanded",tokens:49152},{name:"High",tokens:65536}]
+    "apex-ultra":[{name:"Standard",tokens:10240},{name:"Expanded",tokens:16384},{name:"High",tokens:36864}]
   };
   const EFFORT_LEVELS=["low","medium","high","max"];
-  const EFFORT_CONTEXT_WINDOWS={apex:[8192,8192,24576,32768],ultraCode:[8192,8192,24576,32768]};
+  const EFFORT_CONTEXT_WINDOWS={apex:[8192,8192,24576,32768]};
   const EFFORT_GUIDANCE={
     low:"Use a direct, lightweight approach. Answer fully, but keep optional analysis brief and coding changes focused.",
     medium:"Use balanced care. Check the key details and give enough explanation to make the answer useful.",
@@ -725,11 +722,12 @@
   function effortIndex(value){return Math.max(0,EFFORT_LEVELS.indexOf(normalizeEffort(value)))}
   function normalizeContextPreferences(value){
     const clamp=(key)=>Math.max(0,Math.min(2,Math.floor(Number(value?.[key])||0)));
-    return {"apex-pro":clamp("apex-pro"),"apex-ultra":clamp("apex-ultra"),"ultra-code":clamp("ultra-code")};
+    return {"apex-pro":clamp("apex-pro"),"apex-ultra":clamp("apex-ultra"),
+      ...(window.atlasDesktop&&window.AtlasModelContext?{native:window.AtlasModelContext.normalize(value?.native)}:{})};
   }
-  function contextProfileForChoice(choice){return choice==="ultra-code"?"ultra-code":choice==="apex-pro"?"apex-pro":choice.startsWith("apex-")?"apex-ultra":"fixed"}
+  function contextProfileForChoice(choice){return choice==="apex-pro"?"apex-pro":choice.startsWith("apex-")?"apex-ultra":"fixed"}
   function contextWindowForChoice(choice,preferences,effort=preferences?.effort||"medium"){
-    if(choice==="ultra-code")return EFFORT_CONTEXT_WINDOWS.ultraCode[effortIndex(effort)];
+    if(window.atlasDesktop&&window.AtlasModelContext)return window.AtlasModelContext.saved(preferences,choice);
     if(choice.startsWith("apex-"))return EFFORT_CONTEXT_WINDOWS.apex[effortIndex(effort)];
     const profile=contextProfileForChoice(choice),index=profile==="fixed"?0:preferences?.[profile]||0;
     return CONTEXT_OPTIONS[profile][index]?.tokens||8192;
@@ -761,6 +759,11 @@
     };
   }
 
+  function normalizeTextModel(choice){
+    if(["apex-light","apex-pro","apex-ultra","ultra-code","poem3"].includes(choice))return "apex-ultra";
+    if(choice==="forge"||choice==="firefly")return "forge";
+    return null;
+  }
   function normalizeChat(c){
     return {
       id:c?.id||uid(),
@@ -768,7 +771,7 @@
       titleState:c?.titleState||((c?.title&&c.title!=="New chat")?"ready":"empty"),
       created:c?.created||Date.now(),
       updated:c?.updated||Date.now(),
-      modelChoice:c?.modelChoice==="firefly"?"forge":["forge","apex-ultra","ultra-code","poem3"].includes(c?.modelChoice)?c.modelChoice:null,
+      modelChoice:normalizeTextModel(c?.modelChoice),
       messages:Array.isArray(c?.messages)?c.messages:[],
       memory:Array.isArray(c?.memory)?c.memory:[],
       contextSummary:typeof c?.contextSummary==="string"?c.contextSummary:"",
@@ -861,10 +864,8 @@
   }
 
   const bootData=migratePersistentData();
-  const savedModelChoice=bootData.settingsStore.modelChoice==="firefly"?"forge":bootData.settingsStore.modelChoice;
-  const initialModelChoice=["apex-light","apex-pro","apex-ultra"].includes(savedModelChoice)?"apex-ultra":
-    ["firefly","forge","apex-ultra","ultra-code"].includes(savedModelChoice)?savedModelChoice:
-    (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)?"forge":bootData.settingsStore.qualityMode==="large"?"apex-ultra":"apex-ultra");
+  const initialModelChoice=normalizeTextModel(bootData.settingsStore.modelChoice)||
+    (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)?"forge":"apex-ultra");
   const initialEffort=normalizeEffort(bootData.settingsStore.effort);
   const initialContextPreferences={...normalizeContextPreferences(bootData.settingsStore.contextPreferences),effort:initialEffort};
   const IMAGE_ASPECTS={"1:1":[1,1],"4:3":[4,3],"3:2":[3,2],"16:9":[16,9],"3:4":[3,4],"2:3":[2,3],"9:16":[9,16]};
@@ -905,7 +906,6 @@
     codingMode:bootData.settingsStore.codingMode===true,
     imageAspectRatio:Object.prototype.hasOwnProperty.call(IMAGE_ASPECTS,bootData.settingsStore.imageAspectRatio)?bootData.settingsStore.imageAspectRatio:"1:1",
     imageResolution:["1k","1080p","4k"].includes(bootData.settingsStore.imageResolution)?bootData.settingsStore.imageResolution:"1k",
-    poem3Mode:bootData.settingsStore.poem3Mode===true&&Boolean(navigator.gpu||window.atlasDesktop?.imagePrepare),
     modelChoice:initialModelChoice,
     effort:initialEffort,
     contextPreferences:initialContextPreferences,
@@ -949,10 +949,9 @@
     state.activeChatId=state.chats[0].id;
   }
   for(const chat of state.chats){
-    if(!chat.modelChoice)chat.modelChoice=chat.id===state.activeChatId&&bootData.settingsStore.poem3Mode===true&&Boolean(navigator.gpu||window.atlasDesktop?.imagePrepare)?"poem3":initialModelChoice;
+    if(!chat.modelChoice)chat.modelChoice=initialModelChoice;
   }
   state.modelChoice=state.chats.find(c=>c.id===state.activeChatId)?.modelChoice||initialModelChoice;
-  state.poem3Mode=state.modelChoice==="poem3"&&Boolean(navigator.gpu||window.atlasDesktop?.imagePrepare);
   const savedActive=state.chats.find(c=>c.id===state.activeChatId);
   if(savedActive?.messages.length&&!resumeMobileChat){
     const freshChat=blankChat();
@@ -1001,7 +1000,6 @@
         effort:state.effort,
         imageAspectRatio:state.imageAspectRatio,
         imageResolution:state.imageResolution,
-        poem3Mode:state.poem3Mode,
         contextPreferences:state.contextPreferences
       }));
     }catch(error){console.warn("Atlas could not save settings locally",error)}
@@ -1152,22 +1150,20 @@
       const limitedPC=!mobile&&deviceMemory>0&&deviceMemory<8;
       const candidates=[];
       const choice=this.choice||state.modelChoice;
-      const choiceLabel={firefly:"Atlas 7.5 Mini",forge:"Atlas 7.5 Mini","apex-ultra":"Atlas 7.5", "ultra-code":"Atlas 7.5 Code"}[choice]||"Atlas 7.5 Mini";
+      const choiceLabel={firefly:"Echo 3",forge:"Echo 3","apex-ultra":"Chord 3"}[choice]||"Echo 3";
       const add=(base,label=choiceLabel,tier="quality")=>{
         const precision=hasF16?"q4f16_1":"q4f32_1";
         candidates.push({id:`${base}-${precision}-MLC`,label:choiceLabel,tier});
       };
       if(choice==="firefly"){
-        add("Llama-3.2-1B-Instruct","Atlas 7.5 Mini","mobile");
+        add("Llama-3.2-1B-Instruct","Echo 3","mobile");
       }else if(choice==="forge"){
-        if(!ios&&(!mobile||capableAndroid))add("Qwen2.5-1.5B-Instruct","Atlas 7.5 Mini","mobile");
-        add("Llama-3.2-1B-Instruct","Atlas 7.5 Mini","fallback");
-      }else if(choice==="ultra-code"){
-        candidates.push({id:ULTRA_CODE_MODEL_ID,label:choiceLabel,tier:"ultra-code"});
+        if(!ios&&(!mobile||capableAndroid))add("Qwen2.5-1.5B-Instruct","Echo 3","mobile");
+        add("Llama-3.2-1B-Instruct","Echo 3","fallback");
       }else if(choice.startsWith("apex-")){
         if(!limitedPC&&!mobile)add("Qwen2.5-7B-Instruct",choiceLabel,"apex");
       }
-      if(!choice.startsWith("apex-")&&choice!=="ultra-code")add("SmolLM2-360M-Instruct",choiceLabel,"fallback");
+      if(!choice.startsWith("apex-"))add("SmolLM2-360M-Instruct",choiceLabel,"fallback");
       return candidates.filter(model=>!this.failedModels.has(model.id));
     }
 
@@ -1730,12 +1726,12 @@
   }
 
   const createAiAdapter=(choice,runtimeId)=>window.atlasDesktop
-    ? window.createAtlasNativeAdapter(AtlasWebLLMAdapter,{state,contextWindowForChoice,isPlanCandidate,isCodeRequest,choice,runtimeId})
+    ? window.createAtlasNativeAdapter(AtlasWebLLMAdapter,{state,contextWindowForChoice,isPlanCandidate,isCodeRequest,hasUsableCodeResponse:hasRenderableCodeResponse,choice,runtimeId})
     : new AtlasWebLLMAdapter(choice);
   let ai=createAiAdapter(state.modelChoice,"primary");
   let secondaryAi=null,secondaryChatId=null,secondaryJob=null;
   const backgroundModelIds=new Set(["firefly","forge"]);
-  if(ai.native)$("#aboutEngine").textContent="Atlas 7.5 · Native desktop engine";
+  if(ai.native)$("#aboutEngine").textContent="Chord 3 · Native desktop engine";
   let nativeSetupStopping=false,imageSetupStopRequested=false;
   const nativeStopButtons=ai.native?[setupFoot.parentElement,loader].map(parent=>{
     const button=document.createElement("button");button.type="button";button.className="native-setup-stop";
@@ -1756,6 +1752,11 @@
 
     state.loading=false;
     state.loaded=false;
+    if(pendingResume&&state.queued){
+      pendingResume=null;state.queued=false;state.pendingChatId=null;
+      state.pendingEl?.root?.remove();state.pendingEl=null;
+      setReplyControls(false);renderHistory();
+    }
     setRailStatus("error",detail||"The local Atlas runtime could not start.");
     hideLoader(0);
 
@@ -1883,6 +1884,18 @@
       if(nativeInfo){
         lines.push('<b>System memory:</b> '+humanBytes(nativeInfo.totalMemory)+' total · '+humanBytes(nativeInfo.freeMemory)+' free');
         if(nativeInfo.ready)lines.push('<b>Acceleration:</b> '+nativeInfo.ready.backend+' · <b>Context:</b> '+nativeInfo.ready.contextWindow+' tokens');
+        const last=nativeInfo.lastReply;
+        if(last){
+          const reason=window.AtlasNativeReplies.finishLabel(last.finishReason);
+          const first=last.firstFinishReason&&last.firstFinishReason!==last.finishReason
+            ?" (first attempt: "+window.AtlasNativeReplies.finishLabel(last.firstFinishReason)+")":"";
+          const counts=[];
+          if(Number.isInteger(last.promptTokens))counts.push(last.promptTokens+" input");
+          if(Number.isInteger(last.completionTokens))counts.push(last.completionTokens+" generated");
+          if(Number.isInteger(last.maxTokens))counts.push(last.maxTokens+" output budget");
+          if(Number.isInteger(last.contextWindow))counts.push(last.contextWindow+" context");
+          lines.push("<b>Last generation:</b> "+reason+first+(counts.length?" · "+counts.join(" · ")+" tokens":""));
+        }
       }
     }else{
       lines.push(`<b>Runtime:</b> WebLLM Quality Runtime v2 · ${state.loaded?"loaded now":modelSeen?"previously prepared on this site":"setup required"}`);
@@ -1943,7 +1956,6 @@
           effort:state.effort,
           imageAspectRatio:state.imageAspectRatio,
           imageResolution:state.imageResolution,
-          poem3Mode:state.poem3Mode,
           contextPreferences:state.contextPreferences
       }
     };
@@ -1996,27 +2008,23 @@
       ? data.settings.qualityMode:state.qualityMode;
     const importedCoding=typeof data.settings?.codingMode==="boolean"
       ? data.settings.codingMode:state.codingMode;
-    const backupModelChoice=data.settings?.modelChoice==="firefly"?"forge":data.settings?.modelChoice;
-    const importedModelChoice=["apex-light","apex-pro","apex-ultra"].includes(backupModelChoice)?"apex-ultra":
-      ["firefly","forge","ultra-code"].includes(backupModelChoice)?backupModelChoice:state.modelChoice;
+    const importedModelChoice=normalizeTextModel(data.settings?.modelChoice)||state.modelChoice;
     const importedEffort=normalizeEffort(data.settings?.effort||state.effort);
     const importedImageAspectRatio=Object.prototype.hasOwnProperty.call(IMAGE_ASPECTS,data.settings?.imageAspectRatio)?data.settings.imageAspectRatio:state.imageAspectRatio;
     const importedImageResolution=["1k","1080p","4k"].includes(data.settings?.imageResolution)?data.settings.imageResolution:state.imageResolution;
-    const importedPoem3Mode=data.settings?.poem3Mode===true&&Boolean(navigator.gpu||window.atlasDesktop?.imagePrepare);
-    for(const chat of state.chats){if(!chat.modelChoice)chat.modelChoice=chat.id===state.activeChatId&&importedPoem3Mode?"poem3":importedModelChoice;}
+    for(const chat of state.chats){if(!chat.modelChoice)chat.modelChoice=importedModelChoice;}
     const importedActiveModel=activeChat().modelChoice||importedModelChoice;
     const importedContextPreferences=data.settings?.contextPreferences&&typeof data.settings.contextPreferences==="object"
       ? normalizeContextPreferences(data.settings.contextPreferences):{...state.contextPreferences};
     const previousContextWindow=state.contextWindowSize;
-    const modelPreferenceChanged=importedQuality!==state.qualityMode||importedCoding!==state.codingMode||importedActiveModel!==state.modelChoice||(importedActiveModel==="poem3")!==state.poem3Mode||importedEffort!==state.effort;
+    const modelPreferenceChanged=importedQuality!==state.qualityMode||importedCoding!==state.codingMode||importedActiveModel!==state.modelChoice||importedEffort!==state.effort;
     state.qualityMode=importedQuality;
     state.codingMode=importedCoding;
     state.modelChoice=importedActiveModel;
     state.effort=importedEffort;
     state.imageAspectRatio=importedImageAspectRatio;
     state.imageResolution=importedImageResolution;
-    state.poem3Mode=importedActiveModel==="poem3";
-    if(!state.poem3Mode)ai.choice=state.modelChoice;
+    ai.choice=state.modelChoice;
     state.contextPreferences=importedContextPreferences;
     state.contextPreferences.effort=state.effort;
     state.contextWindowSize=contextWindowForChoice(state.modelChoice,state.contextPreferences,state.effort);
@@ -2052,7 +2060,6 @@
   }
 
   async function bootAtlas(){
-    if(state.poem3Mode){state.firstSetup=false;updateModelControls();startPoem3Preload();return;}
     const cached=await hasCachedApexModel();
     state.runtimeKnown=state.runtimeKnown||cached;
     state.firstSetup=!state.runtimeKnown;
@@ -2576,13 +2583,13 @@
     card.append(download);wrapper.appendChild(card);
   }
 
-  function renderAssistantMarkdown(container,raw,createFiles=false,request="",codeContinuation=false){
+  function renderAssistantMarkdown(container,raw,createFiles=false,request="",codeContinuation=false,partial=false){
     container.innerHTML="";
     const wrapper=document.createElement("div");
     wrapper.className="md";
 
     const text=String(raw||"");
-    const allowVisual=!createFiles&&!codeContinuation&&!isCodeRequest(request)&&!isFileRequest(request);
+    const allowVisual=!partial&&!createFiles&&!codeContinuation&&!isCodeRequest(request)&&!isFileRequest(request);
     const requestedVisual=allowVisual&&window.AtlasInlineUI.wantsVisual(request);
     if(allowVisual&&window.AtlasInlineUI.tryRawMarkup(wrapper,text,{markdown:markdownSegmentToHtml,interactive:requestedVisual})){
       container.appendChild(wrapper);return;
@@ -2633,7 +2640,7 @@
         continue;
       }
 
-      if(fileName||createFiles){
+      if(!partial&&(fileName||createFiles)){
         appendGeneratedFile(wrapper,fileName||inferredFileName(request,language),code,container);
         last=fence.lastIndex;
         continue;
@@ -2666,7 +2673,7 @@
       download.setAttribute("aria-label",`Download ${filename}`);
       download.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.75v11.5M7.5 10.75 12 15.25l4.5-4.5M5 19.25h14"/></svg><span>Download</span>';
       const pendingContent=state.pendingEl&&(state.pendingEl.response===container||state.pendingEl.content===container);
-      if(pendingContent){download.disabled=true;download.title="Available when the reply is complete.";}
+      if(partial||pendingContent){download.disabled=true;download.title="Available when the reply is complete.";}
       else download.onclick=()=>downloadGeneratedText(filename,code);
 
       const pre=document.createElement("pre");
@@ -2797,7 +2804,7 @@
     return lines.slice(positions[0],positions[positions.length-1]+1).join("\n").trim();
   }
 
-  function detectCodeContinuation(chat,text){
+  function detectCodeContinuation(chat,text,withSource=false){
     const source=String(text||"").trim();
     if(window.AtlasInlineUI.wantsVisual(source))return null;
     const editIntent=/\b(?:add|make|change|modify|update|improve|enhance|fix|debug|refactor|remove|include|support|extend|adjust|replace|rewrite|expand|increase|decrease|switch|turn)\b/i.test(source);
@@ -2810,6 +2817,7 @@
     const assistantEntries=messages.map((message,index)=>({message,index})).filter(entry=>
       entry.message.role==="assistant"&&entry.message.kind!=="model-switch").reverse();
     for(const responseEntry of assistantEntries.slice(0,12)){
+      const result=language=>withSource?{language,index:responseEntry.index}:language;
       const previousUser=[...messages.slice(0,responseEntry.index)].reverse().find(message=>message.role==="user");
       const response=String(responseEntry.message.content||"");
       const blocks=[...response.matchAll(/```(file:[^\s`]+|[A-Za-z0-9_+#.-]*)[ \t]*\r?\n([\s\S]*?)```/g)];
@@ -2818,12 +2826,12 @@
         const code=String(blocks[index][2]||"").trim();
         if(code.length<8||/^(?:atlas-plan|mermaid|text|plaintext|console|output)$/i.test(header))continue;
         const fileExtension=header.match(/^file:.+\.([a-z0-9]{1,12})$/i)?.[1];
-        if(fileExtension)return fileExtension.toLowerCase();
-        if(!/^atlas-ui(?:-wide)?$/i.test(header))return header||codeLanguageFrom(previousUser?.content||"");
+        if(fileExtension)return result(fileExtension.toLowerCase());
+        if(!/^atlas-ui(?:-wide)?$/i.test(header))return result(header||codeLanguageFrom(previousUser?.content||""));
         const inferred=codeLanguageFrom(previousUser?.content||"");
-        return inferred==="code"?"javascript":inferred;
+        return result(inferred==="code"?"javascript":inferred);
       }
-      if(!response.includes("```")&&/<style\b/i.test(response)&&/<(?:article|section)\b/i.test(response))return "html";
+      if(!response.includes("```")&&/<style\b/i.test(response)&&/<(?:article|section)\b/i.test(response))return result("html");
     }
     return null;
   }
@@ -2837,6 +2845,59 @@
     }
     if(/\bpygame\b/i.test(request)&&snippet.split(/\r?\n/).filter(line=>line.trim()).length<8)return false;
     return !/^\s*(?:\.\.\.|TODO|your code here)\s*$/im.test(snippet);
+  }
+
+  function isStandaloneCode(text,request){
+    const source=String(text||"").trim();
+    if(!source||source.includes("\x60\x60\x60"))return false;
+    if(/^(?:<!doctype html[^>]*>\s*)?<html\b[\s\S]*<\/html>$/i.test(source))return true;
+    const lines=source.split(/\r?\n/).filter(line=>line.trim());
+    return hasUsableCodeResponse(source,request)&&extractCodeSnippet(source)===source&&
+      lines.every(line=>isLikelyCodeLine(line)&&!/^#{1,6}\s/.test(line.trim())||/^[ \t]+[^\s]/.test(line)||/^\s*[{}()[\],;]+\s*$/.test(line));
+  }
+
+  function hasRenderableCodeResponse(raw,request){
+    const text=window.AtlasNativeReplies.cleanText(raw);
+    const block=isFileRequest(request)
+      ? /^[ \t]*\x60{3}file:[^\s\x60]+[ \t]*\r?\n\s*\S[\s\S]*?^[ \t]*\x60{3}[ \t]*\r?$/m
+      : /^[ \t]*\x60{3}(?!(?:text|plaintext|console|output|atlas-ui|atlas-plan)[ \t]*\r?$)[A-Za-z0-9_+#.-]*[ \t]*\r?\n\s*\S[\s\S]*?^[ \t]*\x60{3}[ \t]*\r?$/mi;
+    if(!block.test(text))return !isFileRequest(request)&&isStandaloneCode(text,request);
+    if(isFileRequest(request))return true;
+    const snippet=extractCodeSnippet(text);
+    if(/^\s*(?:\.\.\.|TODO|your code here)\s*$/im.test(snippet))return false;
+    return !/\b(?:pygame|tkinter|numpy|pandas|flask|react)\b/i.test(request)||hasUsableCodeResponse(text,request);
+  }
+
+  function saveNativeReply(chat,reply,choice,webSearch,resume=null){
+    const latest=[...chat.messages].reverse().find(message=>message.role==="user");
+    const request=String(latest?.content||"");
+    const codeContinuation=Boolean(latest?.codeContinuation);
+    const codeTask=isCodeRequest(request)||codeContinuation;
+    const generated=window.AtlasNativeReplies.cleanText(reply.text);
+    const rejected=reply.rejected||window.AtlasInlineUI.hasUnsupportedToolCall(generated,codeTask);
+    if(resume&&(reply.stopped||rejected||!generated.trim()))return false;
+    if(!rejected&&!generated.trim())return false;
+
+    let content=generated,replyEnd=reply.stopped?"stopped":reply.partialReply||"";
+    if(rejected){
+      content="The model tried an action that is unavailable in this reply. Nothing was run. Use Try again to retry.";
+      replyEnd="";
+    }else if(!replyEnd&&codeTask){
+      if(!isFileRequest(request)&&isStandaloneCode(content,request)){
+        const language=latest?.codeContinuationLanguage||codeLanguageFrom(request);
+        content="\x60\x60\x60"+language+"\n"+content.trim()+"\n\x60\x60\x60";
+      }
+      if(content.includes("\x60\x60\x60"))content=normalizeCodeResponse(content,request,codeContinuation,latest?.codeContinuationLanguage||"");
+    }
+
+    const metadata={replyEnd,replyChoice:choice,modelName:modelChoiceNames[choice]||"Echo 3",
+      ...(webSearch&&!reply.stopped?{webSearch}:{}),
+      ...(codeContinuation?{codeContinuation:true,codeContinuationLanguage:latest?.codeContinuationLanguage||""}:{})};
+    if(resume){
+      Object.assign(resume,metadata,{content});
+      chat.updated=Date.now();persist();
+    }else pushToChat(chat,"assistant",content,metadata);
+    return true;
   }
 
   const INVALID_CODE_DRAFT_MESSAGE="Atlas could not apply the model’s edit. No project files were changed by this reply. Use Try again to retry.";
@@ -2956,7 +3017,7 @@
     const main=document.createElement("div");
     main.className="local-error-main";
     const message=String(detail||"");
-    main.textContent=/^(?:This request exceeds|Apex could not produce complete code)/.test(message)
+    main.textContent=/^(?:This request exceeds|The latest request and its required context|Apex could not produce complete code)/.test(message)
       ? message
       : "That reply didn’t finish. Try again, or send a shorter message.";
 
@@ -3123,9 +3184,11 @@
     content.className="message-text";
     let thinkingStatus=null,thinkingResponse=null;
 
-    const fileReply=!thinking&&role==="assistant"&&isFileRequest(request);
+    const replyEnd=role==="assistant"?window.AtlasNativeReplies?.partialLabel(message?.replyEnd):"";
+    const partial=Boolean(replyEnd);
+    const fileReply=!thinking&&role==="assistant"&&!partial&&isFileRequest(request);
     const codeContinuation=Boolean(message?.codeContinuation);
-    const codeReply=!thinking&&role==="assistant"&&!fileReply&&(isCodeRequest(request)||codeContinuation)&&String(text).includes("```");
+    const codeReply=!thinking&&role==="assistant"&&!partial&&!fileReply&&(isCodeRequest(request)||codeContinuation)&&String(text).includes("```");
     if(message?.kind==="poem3-image"){
       const figure=document.createElement("figure");figure.className="poem3-image-card";
       const image=document.createElement("img");image.className="poem3-image";image.alt=message.imagePrompt?`Generated image: ${message.imagePrompt}`:"Generated image";
@@ -3140,7 +3203,7 @@
       thinkingResponse=document.createElement("div");thinkingResponse.className="thinking-response";
       content.append(thinkingResponse,thinkingStatus);
     }else if(role==="assistant"){
-      renderAssistantMarkdown(content,codeReply?visibleCodeResponse(text):text,fileReply,request,codeContinuation);
+      renderAssistantMarkdown(content,codeReply?visibleCodeResponse(text):text,fileReply,request,codeContinuation,partial);
       window.AtlasWebSearch.render(content,message?.webSearch);
     }else{
       content.textContent=text;
@@ -3148,6 +3211,22 @@
     }
 
     shell.appendChild(content);
+
+    if(replyEnd){
+      const notice=document.createElement("div");
+      notice.className="reply-end";
+      const description=document.createElement("span");
+      description.textContent=replyEnd;
+      notice.appendChild(description);
+      if(ai.native&&message.id===activeChat().messages.at(-1)?.id&&["limit","incomplete","interrupted"].includes(message.replyEnd)){
+        const button=document.createElement("button");
+        button.type="button";button.className="code-suggestion";
+        button.textContent="Continue";
+        button.onclick=()=>continueNativeReply(message.id);
+        notice.appendChild(button);
+      }
+      shell.appendChild(notice);
+    }
 
     if(codeReply){
       const suggestions=document.createElement("div");
@@ -3221,7 +3300,7 @@
 
   function pushToChat(c,role,content,metadata={}){
     const message={id:uid(),role,content,ts:Date.now(),...metadata};
-    if(role==="assistant"&&!message.modelName)message.modelName=state.poem3Mode?"Image 1.1":(modelChoiceNames[state.modelChoice]||"Atlas 7.5 Mini");
+    if(role==="assistant"&&!message.modelName)message.modelName=modelChoiceNames[c.modelChoice||state.modelChoice]||"Echo 3";
     c.messages.push(message);
     if(role==="user"&&c.id===state.activeChatId){
       arrivingUserMessages.add(message);
@@ -3276,7 +3355,7 @@
     }
     saveMobileDraft();
     const c=blankChat();
-    c.modelChoice=state.poem3Mode?(projectId?"apex-ultra":"poem3"):state.modelChoice;
+    c.modelChoice=state.modelChoice;
     if(projectId)c.projectId=projectId;
     state.chats.push(c);
     state.activeChatId=c.id;
@@ -3326,6 +3405,8 @@
     }).observe($(".composer-wrap"));
   }
   function retryLastReply(messageId=null){
+    if(state.contextApplying)return;
+    if(pendingResume||pendingProjectContextChatId){showMiniToast("Wait for Atlas to finish first");return;}
     if((state.generating&&state.pendingChatId===state.activeChatId)||(secondaryJob?.chatId===state.activeChatId)||state.titleGenerating||state.queued&&state.pendingChatId!==state.activeChatId){showMiniToast("Wait for Atlas to finish first");return;}
     const c=activeChat();const last=c.messages.at(-1);
     const retryUser=last?.role==="user"?last:c.messages.at(-2);
@@ -3336,8 +3417,7 @@
       c.messages.pop();c.contextSummary="";c.summarizedThrough=0;c.updated=Date.now();persist();
     }else if(last?.role!=="user"){showMiniToast("Send a message to start again");return;}
     followLatest=true;renderHistory();renderCurrent();
-    const imageRetry=c.messages.at(-1)?.role==="user"&&c.messages.at(-1)?.mentions?.includes("image");
-    if(!state.loaded&&!imageRetry&&!hasReplyInOtherChat(c.id)){queueReplyForLoad();startPreload();}
+    if(!state.loaded&&!hasReplyInOtherChat(c.id)){queueReplyForLoad();startPreload();}
     else generate();
   }
 
@@ -3463,7 +3543,7 @@
     return null;
   }
 
-  function contextMessages(chat=activeChat(),choice=state.modelChoice,effort=state.effort,projectContext="",webSearch=null){
+  function contextMessages(chat=activeChat(),choice=state.modelChoice,effort=state.effort,projectContext="",webSearch=null,runtime=ai){
     const msgs=chat.messages;
     const out=[];
     let estimatedTokens=0;
@@ -3472,6 +3552,17 @@
     const latestMessage=latestIndex>=0?msgs[latestIndex]:null;
     const latest=String(latestMessage?.content||"");
     const codeContinuation=Boolean(latestMessage?.codeContinuation);
+    const nativeWindow=runtime?.nativeMeta?.contextWindow;
+    if(runtime?.native&&nativeWindow&&window.atlasDesktop?.inferenceContext){
+      const lite=window.AtlasModelContext&&nativeWindow<=4096?nativeWindow:0;
+      const source=codeContinuation?detectCodeContinuation({messages:msgs.slice(0,latestIndex)},latest,true):null;
+      const system=buildMessagesForChoice({recent:[],webSearch,lite},chat,choice,effort,projectContext)[0].content;
+      const candidates=window.AtlasNativeReplies.historyCandidates(msgs,{
+        system,contextWindow:nativeWindow,maxTokens:generationBudget(latest,effort,codeContinuation)+40,
+        sourceIndex:source?.index??-1,contentFor:messageContextContent
+      });
+      return {...candidates,webSearch,lite};
+    }
     // Reserve room inside the selected model context for instructions, memory,
     // the running summary, and the response.
     const estimate=content=>Math.ceil(String(content).length/2.7)+8;
@@ -3561,6 +3652,11 @@
     const task=context.webSearch
       ? "WEB SEARCH: Answer the user's question from available evidence. Use numbered citations where supported."+window.AtlasWebSearch.guidance(context.webSearch)
       : taskInstruction(latest,codeContinuation);
+    if(context.lite){
+      const content=window.AtlasModelContext.litePrompt({task,project:projectContext,globalMemory:state.globalMemory,
+        chatMemory:chat.memory,windowSize:context.lite});
+      return [{role:"system",content},...context.recent];
+    }
     const designGuidance=isCodeRequest(latest)||isFileRequest(latest)?"\n\nFor visual interfaces only: "+window.AtlasInlineUI.designGuidance:"";
     const visualGuidance=!codeContinuation&&!isCodeRequest(latest)&&!isFileRequest(latest)?window.AtlasInlineUI.instructions:"";
     const hasAttachedFiles=chat.messages.some(message=>message.role==="user"&&Array.isArray(message.attachments)&&message.attachments.length);
@@ -3625,6 +3721,7 @@ Local date/time: ${current}.${global}${local}`
     if(chatId){deferredTitleChats.delete(chatId);requestTitle(chatId);}
   }
   function requestTitle(chatId=activeChat().id){
+    if(state.contextApplying){deferredTitleChats.add(chatId);return;}
     const c=state.chats.find(item=>item.id===chatId);
     if(!c)return;
     if(state.generating||secondaryJob){deferredTitleChats.add(chatId);return;}
@@ -3666,7 +3763,6 @@ Local date/time: ${current}.${global}${local}`
   }
 
   function startPreload(){
-    if(state.poem3Mode)return;
     if(state.loaded||state.loading)return;
 
     state.loading=true;
@@ -3712,7 +3808,7 @@ Local date/time: ${current}.${global}${local}`
       finally{nativeSetupStopping=false;imageSetupStopRequested=false;hideLoader(0);updateModelControls();setRailStatus("ready");}
       return;
     }
-    nativeSetupStopping=true;state.queued=false;state.pendingEl?.root?.remove();state.pendingEl=null;state.pendingId=null;
+    nativeSetupStopping=true;state.queued=false;pendingResume=null;state.pendingEl?.root?.remove();state.pendingEl=null;state.pendingId=null;
     clearTimeout(workerHandshakeTimer);workerHandshakeTimer=null;send.disabled=true;updateIntelligenceControls();
     try{await ai._dispose();}
     catch(error){showFriendlyError(String(error.message||error));}
@@ -3722,8 +3818,8 @@ Local date/time: ${current}.${global}${local}`
     }
   }
 
-  function queueReplyForLoad(){
-    state.queued=true;beginThinking(activeChat().id);renderHistory();setRailStatus("busy");
+  function queueReplyForLoad(chatId=activeChat().id){
+    state.queued=true;beginThinking(chatId);renderHistory();setRailStatus("busy");
     if(ai.native){setThinkingStatus("Loading "+(modelChoiceNames[state.modelChoice]||"Atlas")+"…");setReplyControls(true);}
     else send.disabled=true;
   }
@@ -3863,10 +3959,10 @@ Local date/time: ${current}.${global}${local}`
   }
 
   function buildMessagesForChoice(context,chat,choice,effort,projectContext=""){
-    const previousChoice=state.modelChoice,previousEffort=state.effort,previousPoem3=state.poem3Mode;
-    state.modelChoice=choice;state.effort=effort;state.poem3Mode=false;
+    const previousChoice=state.modelChoice,previousEffort=state.effort;
+    state.modelChoice=choice;state.effort=effort;
     try{return buildMessages(context,chat,choice,effort,projectContext)}
-    finally{state.modelChoice=previousChoice;state.effort=previousEffort;state.poem3Mode=previousPoem3;}
+    finally{state.modelChoice=previousChoice;state.effort=previousEffort;}
   }
 
   async function ensureSecondaryRuntime(chatId,choice){
@@ -3911,7 +4007,7 @@ Local date/time: ${current}.${global}${local}`
       if(secondaryJob!==job)return;
       if(job.cancelled){finishSecondaryJob(job,{stopped:true,text:"Stopped."});return;}
     }
-    const context=contextMessages(c,job.choice,job.effort,projectContext,job.webSearch);
+    const context=contextMessages(c,job.choice,job.effort,projectContext,job.webSearch,job.runtime);
     if(context.tooLong){
       secondaryJob=null;job.status="done";
       if(state.activeChatId===c.id)showFriendlyError(`This request exceeds the local model's ${Math.round(contextWindowForChoice(job.choice,state.contextPreferences,job.effort)/1024)}-token window. Shorten it or split it into parts; Atlas kept your full message in this chat.`);
@@ -3931,8 +4027,9 @@ Local date/time: ${current}.${global}${local}`
     },Math.max(1000,job.deadline-Date.now()));
     job.runtime.postMessage({
       type:"generate",id:job.id,preferred:preferredBackend,messages:buildMessagesForChoice(context,c,job.choice,job.effort,projectContext),
-      mode:codeTask?"code":"chat",maxNewTokens:budget+40,chatId:c.id,
-      priorSummary:c.contextSummary,summaryThrough:context.start,
+      mode:codeTask?"code":"chat",maxNewTokens:budget+40,chatId:c.id,request:latest,
+      priorSummary:c.contextSummary,summaryThrough:context.start,summarizedThrough:c.summarizedThrough,
+      historyPositions:context.historyPositions,keepFrom:context.keepFrom,
       contextToSummarize:c.messages.slice(from,context.start).map(message=>({role:message.role,content:messageContextContent(message,12000)}))
     });
   }
@@ -3942,9 +4039,17 @@ Local date/time: ${current}.${global}${local}`
     clearTimeout(job.watchdog);
     const c=state.chats.find(item=>item.id===job.chatId);
     secondaryJob=null;job.status="done";
-    if(error){
+    const partial=error&&job.runtime?.native&&job.rawText?.trim()&&
+      !window.AtlasInlineUI.hasUnsupportedToolCall(job.rawText,isCodeRequest(job.pendingRequest)||job.codeContinuation);
+    if(error&&!partial){
       const detail=String(error.message||error||"Local inference error.");
       if(c?.id===state.activeChatId)showFriendlyError(detail);else if(c)showToast(`Atlas couldn't finish the reply in ${displayTitle(c)}`);
+    }else if(c&&job.runtime?.native){
+      const result=partial?{text:job.rawText,partialReply:"interrupted"}:m;
+      const saved=saveNativeReply(c,{...result,text:result?.stopped&&!job.rawText?"":result?.text??job.rawText},job.choice,job.webSearch);
+      if(c.id===state.activeChatId)renderCurrent();
+      else if(saved&&!result?.stopped)showToast(result?.partialReply?"Partial reply saved in "+displayTitle(c):"Reply finished in "+displayTitle(c));
+      if(saved&&!result?.stopped&&!result?.partialReply&&!result?.rejected)deferredTitleChats.add(c.id);
     }else if(c){
       const generated=String(m?.text||job.rawText||job.pendingText||"").trim()||"…";
       const latestUser=[...c.messages].reverse().find(message=>message.role==="user");
@@ -3953,7 +4058,7 @@ Local date/time: ${current}.${global}${local}`
       const codeTask=isCodeRequest(latest)||codeContinuation;
       const finalText=window.AtlasInlineUI.hasUnsupportedToolCall(generated,codeTask)?INVALID_CODE_DRAFT_MESSAGE:
         m?.stopped?generated+"\n\n_Reply stopped._":normalizeCodeResponse(generated,latest,codeContinuation,latestUser?.codeContinuationLanguage||"");
-      pushToChat(c,"assistant",finalText,{...(job.webSearch&&!m?.stopped?{webSearch:job.webSearch}:{}),modelName:modelChoiceNames[job.choice]||"Atlas 7.5 Mini",...(codeContinuation?{codeContinuation:true,codeContinuationLanguage:latestUser?.codeContinuationLanguage||""}:{})});
+      pushToChat(c,"assistant",finalText,{...(job.webSearch&&!m?.stopped?{webSearch:job.webSearch}:{}),modelName:modelChoiceNames[job.choice]||"Echo 3",...(codeContinuation?{codeContinuation:true,codeContinuationLanguage:latestUser?.codeContinuationLanguage||""}:{})});
       if(c.id!==state.activeChatId)showToast(`Reply finished in ${displayTitle(c)}`);
       if(c.id===state.activeChatId)renderCurrent();
       deferredTitleChats.add(c.id);
@@ -3984,6 +4089,13 @@ Local date/time: ${current}.${global}${local}`
       if(job.status!=="generating"&&job.status!=="context")void startSecondaryGeneration(job).catch(error=>finishSecondaryJob(job,null,error));
       return;
     }
+    if(m.type==="reply-phase"&&m.id===job.id){
+      if(!job.rawText||m.recovery){
+        job.statusText=m.message;
+        if(job.pendingEl?.status)job.pendingEl.status.textContent=job.statusText;
+      }
+      return;
+    }
     if(m.type==="token"&&m.id===job.id){
       job.rawText+=String(m.text||"");job.pendingText=stripModelStatusMarkers(job.rawText);
       if(state.activeChatId===job.chatId&&job.pendingEl?.response)paintSecondaryJob(job);
@@ -3999,7 +4111,7 @@ Local date/time: ${current}.${global}${local}`
     const savedChoice=c.modelChoice||state.modelChoice;
     const choice=modelChoicesWhileBackground().has(savedChoice)?savedChoice:(modelChoicesWhileBackground().has(state.modelChoice)?state.modelChoice:"forge");
     if(!modelChoicesWhileBackground().has(choice)){
-      showToast("While another reply runs, use Atlas 7.5 Mini or the model already running.");return;
+      showToast("While another reply runs, use Echo 3 or the model already running.");return;
     }
     const latestUser=[...c.messages].reverse().find(message=>message.role==="user");
     const job={id:uid(),chatId,choice,effort:state.effort,runtime:null,status:"starting",statusText:"Starting the second local model…",pendingText:"",rawText:"",pendingRequest:String(latestUser?.content||""),codeContinuation:Boolean(latestUser?.codeContinuation),codeContinuationLanguage:String(latestUser?.codeContinuationLanguage||""),pendingEl:null,watchdog:null};
@@ -4023,36 +4135,57 @@ Local date/time: ${current}.${global}${local}`
   }
 
   let pendingProjectContextChatId=null;
+  let pendingResume=null;
+
+  function continueNativeReply(messageId){
+    const c=activeChat(),reply=c.messages.at(-1);
+    if(!ai.native||reply?.id!==messageId||!["limit","incomplete","interrupted"].includes(reply.replyEnd))return;
+    if(state.generating||state.queued||state.loading||state.titleGenerating||state.contextApplying||state.editingMessageId||secondaryJob||pendingProjectContextChatId){
+      showMiniToast("Wait for Atlas to finish first");
+      return;
+    }
+    pendingResume={chatId:c.id,messageId};
+    followLatest=true;
+    void generate(c.id);
+  }
   async function generate(chatId=state.pendingChatId||activeChat().id){
+    if(state.contextApplying)return;
     const c=state.chats.find(item=>item.id===chatId);
     if(!c)return;
     if(pendingProjectContextChatId)return;
     if(state.generating){
-      if(state.pendingChatId===chatId)return;
+      if(state.pendingChatId===chatId||imageRoute||state.poem3Generating)return;
       if(secondaryJob){showToast("Two replies are already running. Wait for one to finish.");return;}
       void generateSecondary(chatId);return;
     }
     if(secondaryJob?.chatId===chatId)return;
+    const resume=pendingResume?.chatId===c.id?c.messages.at(-1):null;
+    if(resume&&resume.id!==pendingResume.messageId){pendingResume=null;return;}
     const latestUser=[...c.messages].reverse().find(m=>m.role==="user");
     const latest=String(latestUser?.content||"");
     const codeContinuation=Boolean(latestUser?.codeContinuation);
     const codeTask=isCodeRequest(latest)||codeContinuation;
     const codingRequest=messageContextContent(latestUser,MAX_COMPOSER_TEXT_CHARS);
-    if(latestUser?.mentions?.includes("image")){void generatePoem3Image(codingRequest);return;}
-    const webRequest=window.AtlasWebSearch.requestFor(latestUser,undefined);
-    const taskFailure=webRequest?.explicit?null:window.AtlasCoding?.explainTaskFailure(latest,c);
+    const webRequest=resume?null:window.AtlasWebSearch.requestFor(latestUser,undefined);
+    const preferredChoice=normalizeTextModel(resume?.replyChoice)||c.modelChoice||state.modelChoice;
+    const choice=hasReplyInOtherChat(c.id)&&!modelChoicesWhileBackground().has(preferredChoice)?state.modelChoice:preferredChoice;
+    if(ai.choice!==choice||resume&&!ai.engine){
+      ai.choice=choice;state.modelChoice=choice;state.loaded=false;state.loading=false;
+      queueReplyForLoad(c.id);void ai._dispose().finally(()=>{state.loading=false;if(state.queued)startPreload();});return;
+    }
+    if(!resume&&!webRequest?.explicit&&window.AtlasImageTool.applies(latestUser,c.messages.at(-2))){
+      if(secondaryJob||state.titleGenerating){
+        pushToChat(c,"assistant","Try again after the current reply finishes.");
+        return;
+      }
+      if(await routeImage(c,latestUser,codingRequest))return;
+    }
+    const taskFailure=resume||webRequest?.explicit?null:window.AtlasCoding?.explainTaskFailure(latest,c);
     if(taskFailure&&!latestUser?.attachments?.length&&!latestUser?.mentions?.length){
       pushToChat(c,"assistant",taskFailure);
       return;
     }
-    const preferredChoice=c.modelChoice||state.modelChoice;
-    const choice=hasReplyInOtherChat(c.id)&&!modelChoicesWhileBackground().has(preferredChoice)?state.modelChoice:preferredChoice;
-    if(ai.choice!==choice){
-      ai.choice=choice;state.modelChoice=choice;state.poem3Mode=false;state.loaded=false;state.loading=false;
-      queueReplyForLoad();void ai._dispose().finally(()=>{state.loading=false;startPreload();});return;
-    }
-    if(latestUser?.mentions?.includes("ultra-code")&&window.atlasDesktop&&(choice==="apex-ultra"||choice==="ultra-code")&&window.AtlasCoding?.run){state.pendingChatId=c.id;void window.AtlasCoding.run(codingRequest,null,true,false,false,c.id);return;}
-    if(!webRequest?.explicit&&window.AtlasCoding?.shouldRun(latest,c,codeContinuation)){state.pendingChatId=c.id;void window.AtlasCoding.run(codingRequest,null,false,false,false,c.id);return;}
+    if(!resume&&!webRequest?.explicit&&window.AtlasCoding?.shouldRun(latest,c,codeContinuation)){state.pendingChatId=c.id;void window.AtlasCoding.run(codingRequest,null,false,false,c.id);return;}
     pendingProjectContextChatId=c.id;
     let projectContext="";
     try{projectContext=await window.AtlasCoding?.projectContextForChat?.(c.id,latest)||"";}
@@ -4063,7 +4196,7 @@ Local date/time: ${current}.${global}${local}`
     beginThinking(c.id);
     state.pendingId=uid();
     state.pendingModelChoice=choice;
-    state.pendingWebSearch=null;
+    state.pendingWebSearch=resume?.webSearch||null;
     if(webRequest){
       const lookupId=state.pendingId;
       state.webLookupId=lookupId;
@@ -4077,6 +4210,7 @@ Local date/time: ${current}.${global}${local}`
 
     const context=contextMessages(c,choice,state.effort,projectContext,state.pendingWebSearch);
     if(context.tooLong){
+      pendingResume=null;
       state.generating=false;
       state.pendingEl?.root?.remove();
       state.pendingEl=null;
@@ -4100,11 +4234,12 @@ Local date/time: ${current}.${global}${local}`
       id:state.pendingId,
       preferred:preferredBackend,
       messages:buildMessages(context,c,choice,state.effort,projectContext),
-      mode:codeTask?"code":"chat",
+      mode:codeTask?"code":"chat",request:latest,
       maxNewTokens:generationBudget(latest,state.effort,codeContinuation)+40,
       chatId:c.id,
       priorSummary:c.contextSummary,
-      summaryThrough:context.start,
+      summaryThrough:context.start,summarizedThrough:c.summarizedThrough,
+      historyPositions:context.historyPositions,keepFrom:context.keepFrom,continuation:Boolean(resume),
       contextToSummarize:c.messages.slice(from,context.start).map(m=>({role:m.role,content:messageContextContent(m,12000)}))
     });
   }
@@ -4176,15 +4311,56 @@ Local date/time: ${current}.${global}${local}`
     poem3LoadTask=task;
     return task;
   }
-  function startPoem3Preload(){
-    void ensurePoem3Ready().catch(error=>{
-      console.warn("Image 1.1 could not be prepared:",error);
-      if(state.poem3Mode)showToast(poem3ErrorMessage(error));
-    });
+  let imageRoute=null;
+  async function routeImage(chat,message,content){
+    const id="image-route:"+uid();
+    const controller=new AbortController();
+    imageRoute={id,controller};
+    state.generating=true;
+    setReplyControls(true);
+    if(state.pendingChatId!==chat.id||!state.pendingEl)beginThinking(chat.id);
+    setThinkingStatus("Thinking");
+    let decision;
+    try{
+      const result=await ai.engine.chat.completions.create({
+        messages:window.AtlasImageTool.messagesFor(chat,message,content),
+        max_tokens:768,temperature:0,stream:false,_atlasKind:"image-route",_atlasId:id
+      });
+      if(!controller.signal.aborted&&result.choices[0]?.finish_reason!=="length"){
+        decision=window.AtlasImageTool.decision(result.choices[0]?.message?.content);
+      }
+    }catch(error){
+      if(!controller.signal.aborted)console.warn("Image tool could not route this request:",error);
+    }finally{
+      imageRoute=null;
+      state.generating=false;
+      state.pendingEl?.root?.remove();
+      state.pendingEl=null;state.pendingChatId=null;state.pendingRequest="";
+      setReplyControls(false);
+    }
+    if(controller.signal.aborted){renderHistory();restoreActiveChatModel();return true;}
+    if(decision?.action==="generate"){
+      await generatePoem3Image(chat,decision.prompt);
+      return true;
+    }
+    if(decision?.action==="clarify"){
+      pushToChat(chat,"assistant",decision.question,{imageClarification:true});
+      if(chat.id===state.activeChatId)renderCurrent();
+      return true;
+    }
+    if(!decision&&message.mentions?.includes("image")){
+      pushToChat(chat,"assistant","I couldn’t prepare the image prompt. Try sending your request again.");
+      if(chat.id===state.activeChatId)renderCurrent();
+      return true;
+    }
+    return false;
   }
-  async function generatePoem3Image(prompt){
-    if(!(navigator.gpu||window.atlasDesktop?.imagePrepare)||!window.AtlasPoem3){showFriendlyError("Local image generation isn't available in this browser.");return;}
-    const chat=activeChat();
+  async function generatePoem3Image(chat,prompt){
+    if(!(navigator.gpu||window.atlasDesktop?.imagePrepare)||!window.AtlasPoem3){
+      pushToChat(chat,"assistant","Image 1.1 isn’t available on this device.");
+      if(chat.id===state.activeChatId)renderCurrent();
+      return;
+    }
     state.generating=true;state.poem3Generating=true;state.pendingId=uid();poem3AbortController=new AbortController();
     poem3LastProgress=null;
     setReplyControls(true);beginThinking(chat.id);
@@ -4193,7 +4369,7 @@ Local date/time: ${current}.${global}${local}`
       poem3PreviousImageId=previous?.imageId||null;
       ensurePoem3Overlay();
       poem3Progress({stage:"load"});scrollBottom();
-      const stopImageDownload=()=>{void window.atlasDesktop?.imageCancel?.();};
+      const stopImageDownload=()=>{imageSetupStopRequested=true;void window.atlasDesktop?.imageCancel?.();};
       poem3AbortController.signal.addEventListener("abort",stopImageDownload,{once:true});
       try{await window.AtlasPoem3.withSignal(ensurePoem3Ready(),poem3AbortController.signal);}finally{poem3AbortController.signal.removeEventListener("abort",stopImageDownload);}
       const format=window.atlasDesktop?.imagePrepare?imageGenerationFormat(state.imageAspectRatio,state.imageResolution):{width:512,height:512,outputWidth:512,outputHeight:512};
@@ -4202,9 +4378,9 @@ Local date/time: ${current}.${global}${local}`
       if(!preview)throw new Error("The finished image could not be opened.");
       const overlay=ensurePoem3Overlay();
       if(overlay)await overlay.finish(preview,`Generated image: ${String(prompt).slice(0,2000)}`).catch(()=>{});
-      const message=pushToChat(chat,"assistant","Generated an image.");
-      message.kind="poem3-image";message.modelName="Image 1.1";message.imageId=result.id;message.imageWidth=result.width;message.imageHeight=result.height;message.imagePrompt=String(prompt).slice(0,2000);
-      persist();
+      pushToChat(chat,"assistant","Generated an image.",{
+        kind:"poem3-image",modelName:"Image 1.1",imageId:result.id,imageWidth:result.width,imageHeight:result.height,imagePrompt:prompt
+      });
       if(!chat.title){chat.title=titleFallback(chat.id);chat.titleState="ready";persist();renderHistory();}
       const isVisible=state.activeChatId===chat.id;
       state.pendingEl=null;state.pendingId=null;state.pendingChatId=null;state.pendingRequest="";state.generating=false;state.poem3Generating=false;
@@ -4225,7 +4401,9 @@ Local date/time: ${current}.${global}${local}`
   }
 
   function submit(override){
+    if(state.contextApplying)return;
     const activeId=activeChat().id;
+    if(pendingResume&&state.queued)return;
     if(pendingProjectContextChatId){showToast("Atlas is reading the project. Wait a moment.");return;}
     if(state.titleGenerating||(state.generating&&state.pendingChatId===activeId)||(secondaryJob?.chatId===activeId))return;
     if(state.generating&&secondaryJob){showToast("Two replies are already running. Wait for one to finish.");return;}
@@ -4243,9 +4421,11 @@ Local date/time: ${current}.${global}${local}`
     if(attachmentBusy){showToast("Wait for Atlas to finish reading the selected files.");return;}
     if(!text&&!attachments.length)return;
     const messageText=text||(attachments.length===1?"Please review the attached file.":"Please review the attached files.");
-    const imageRequest=state.poem3Mode||selectedAction?.id==="image";
-    if(imageRequest&&(state.generating||secondaryJob)){showToast("Finish the text replies before starting an image.");return;}
-    if(imageRequest&&state.loading){showToast("Wait for Atlas to finish loading before starting an image.");return;}
+    const imageMention=selectedAction?.id==="image";
+    const prior=state.editingMessageId?c.messages[c.messages.findIndex(m=>m.id===state.editingMessageId)-1]:c.messages.at(-1);
+    const imageRequest=selectedAction?.id!=="web-search"&&window.AtlasImageTool.applies({content:messageText,mentions:imageMention?["image"]:[]},prior);
+    if(imageRoute||state.poem3Generating){showToast("Wait for the current image request to finish.");return;}
+    if(imageRequest&&(state.generating||secondaryJob||state.titleGenerating)){showToast("Finish the text replies before starting an image.");return;}
     if((state.generating||secondaryJob)&&window.AtlasCoding?.shouldRun(messageText,c)){showToast("Wait for the current reply to finish before changing a project.");return;}
     closeMentionMenu();
     followLatest=true;
@@ -4257,7 +4437,7 @@ Local date/time: ${current}.${global}${local}`
         return;
       }
 
-      const editedCodeLanguage=!imageRequest&&!attachments.length&&selectedAction?.id!=="ultra-code"
+      const editedCodeLanguage=!imageRequest&&!attachments.length
         ?detectCodeContinuation({messages:c.messages.slice(0,index)},messageText):null;
       c.messages[index].content=messageText;
       delete c.messages[index].codeContinuation;
@@ -4265,9 +4445,9 @@ Local date/time: ${current}.${global}${local}`
       if(editedCodeLanguage){c.messages[index].codeContinuation=true;c.messages[index].codeContinuationLanguage=editedCodeLanguage;}
       if(attachments.length)c.messages[index].attachments=attachments;
       else delete c.messages[index].attachments;
-      if(imageRequest)c.messages[index].mentions=["image"];
-      else if(["ultra-code","web-search"].includes(selectedAction?.id))c.messages[index].mentions=[selectedAction.id];
-      else if(selectedAction)delete c.messages[index].mentions;
+      if(imageMention)c.messages[index].mentions=["image"];
+      else if(selectedAction?.id==="web-search")c.messages[index].mentions=[selectedAction.id];
+      else delete c.messages[index].mentions;
       c.messages[index].ts=Date.now();
       c.messages=c.messages.slice(0,index+1);
       c.contextSummary="";
@@ -4289,7 +4469,7 @@ Local date/time: ${current}.${global}${local}`
       renderHistory();
       renderCurrent();
 
-      const direct=attachments.length||imageRequest||["ultra-code","web-search"].includes(selectedAction?.id)||window.AtlasWebSearch.requestFor({content:messageText})||window.AtlasCoding?.shouldRun(messageText)?null:memoryTool(messageText)||greetingTool(messageText)||directTool(messageText);
+      const direct=attachments.length||imageRequest||selectedAction?.id==="web-search"||window.AtlasWebSearch.requestFor({content:messageText})||window.AtlasCoding?.shouldRun(messageText)?null:memoryTool(messageText)||greetingTool(messageText)||directTool(messageText);
 
       if(direct){
         push("assistant",direct);
@@ -4298,7 +4478,7 @@ Local date/time: ${current}.${global}${local}`
         return;
       }
 
-      if(!state.loaded&&!imageRequest&&!hasReplyInOtherChat(c.id)){
+      if(!state.loaded&&!hasReplyInOtherChat(c.id)){
         queueReplyForLoad();
         startPreload();
         return;
@@ -4313,20 +4493,20 @@ Local date/time: ${current}.${global}${local}`
     composer.classList.remove("expanded");
     resizeInput();
 
-    const codeContinuationLanguage=!imageRequest&&!attachments.length&&selectedAction?.id!=="ultra-code"
+    const codeContinuationLanguage=!imageRequest&&!attachments.length
       ?detectCodeContinuation(c,messageText):null;
     const userMessage=push("user",messageText,{
       ...(attachments.length?{attachments}:{}),
       ...(codeContinuationLanguage?{codeContinuation:true,codeContinuationLanguage}: {})
     });
-    if(imageRequest)userMessage.mentions=["image"];
-    else if(["ultra-code","web-search"].includes(selectedAction?.id))userMessage.mentions=[selectedAction.id];
+    if(imageMention)userMessage.mentions=["image"];
+    else if(selectedAction?.id==="web-search")userMessage.mentions=[selectedAction.id];
     clearAttachmentDraft();
     if(userMessage.mentions?.length)persist();
     selectedMentionActions.delete(c.id);
     renderCurrent();
 
-    const direct=attachments.length||imageRequest||["ultra-code","web-search"].includes(selectedAction?.id)||window.AtlasWebSearch.requestFor({content:messageText})||window.AtlasCoding?.shouldRun(messageText)?null:memoryTool(messageText)||greetingTool(messageText)||directTool(messageText);
+    const direct=attachments.length||imageRequest||selectedAction?.id==="web-search"||window.AtlasWebSearch.requestFor({content:messageText})||window.AtlasCoding?.shouldRun(messageText)?null:memoryTool(messageText)||greetingTool(messageText)||directTool(messageText);
 
     if(direct){
       push("assistant",direct);
@@ -4335,7 +4515,7 @@ Local date/time: ${current}.${global}${local}`
       return;
     }
 
-    if(!state.loaded&&!imageRequest&&!hasReplyInOtherChat(c.id)){
+    if(!state.loaded&&!hasReplyInOtherChat(c.id)){
       queueReplyForLoad();
         startPreload();
       return;
@@ -4353,6 +4533,7 @@ Local date/time: ${current}.${global}${local}`
   }
 
   function resizeInput(){
+    updateImageFormatControls();
     const expanded=composer.classList.contains("expanded");
 
     input.style.height="auto";
@@ -4381,12 +4562,17 @@ Local date/time: ${current}.${global}${local}`
   ai.onmessage=(event)=>{
     clearWorkerHandshake();
     const m=event.data||{};
+    if(state.contextApplying&&["progress","verify-phase"].includes(m.type))return;
     if(m.type==="runtime-reset"){
       state.loaded=false;state.activeModelLabel="";state.activeRuntimeModel="";
       updateModelControls();return;
     }
     if(m.type==="reply-phase"){
-      if(m.id===state.pendingId&&!state.hasToken)setThinkingStatus(m.message);
+      if(m.id===state.pendingId&&(!state.hasToken||m.recovery))setThinkingStatus(m.message);
+      return;
+    }
+    if(m.type==="reply-activity"){
+      if(m.id===state.pendingId&&state.generating)armGenerationWatchdog(m.id);
       return;
     }
 
@@ -4573,15 +4759,21 @@ Local date/time: ${current}.${global}${local}`
       const statusTail=consumeModelStatus("",true);if(statusTail)state.pendingText+=statusTail;
       const chat=state.chats.find(item=>item.id===state.pendingChatId);
       if(!chat)return;
-      const generatedText=String(state.pendingText||"").trim()||(m.stopped?"":"…");
-      const latestUser=[...chat.messages].reverse().find(message=>message.role==="user");
-      const latest=String(latestUser?.content||"");
-      const codeContinuation=Boolean(latestUser?.codeContinuation);
-      const stoppedText=(generatedText.match(/```/g)||[]).length%2?generatedText+"\n```":generatedText;
-      const codeTask=isCodeRequest(latest)||codeContinuation;
-      const finalText=window.AtlasInlineUI.hasUnsupportedToolCall(generatedText,codeTask)?INVALID_CODE_DRAFT_MESSAGE:
-        m.stopped?stoppedText+"\n\n_Reply stopped._":normalizeCodeResponse(generatedText,latest,codeContinuation,latestUser?.codeContinuationLanguage||"");
-      if(generatedText||!m.stopped)pushToChat(chat,"assistant",finalText,{...(state.pendingWebSearch&&!m.stopped?{webSearch:state.pendingWebSearch}:{}),modelName:modelChoiceNames[state.pendingModelChoice]||"Atlas 7.5 Mini",...(codeContinuation?{codeContinuation:true,codeContinuationLanguage:latestUser?.codeContinuationLanguage||""}:{})});
+      const resume=pendingResume?.chatId===chat.id&&pendingResume.messageId===chat.messages.at(-1)?.id?chat.messages.at(-1):null;
+      pendingResume=null;
+      if(ai.native){
+        saveNativeReply(chat,{...m,text:m.text??state.pendingText},state.pendingModelChoice,state.pendingWebSearch,resume);
+      }else{
+        const generatedText=String(state.pendingText||"").trim()||(m.stopped?"":"…");
+        const latestUser=[...chat.messages].reverse().find(message=>message.role==="user");
+        const latest=String(latestUser?.content||"");
+        const codeContinuation=Boolean(latestUser?.codeContinuation);
+        const stoppedText=(generatedText.match(/```/g)||[]).length%2?generatedText+"\n```":generatedText;
+        const codeTask=isCodeRequest(latest)||codeContinuation;
+        const finalText=window.AtlasInlineUI.hasUnsupportedToolCall(generatedText,codeTask)?INVALID_CODE_DRAFT_MESSAGE:
+          m.stopped?stoppedText+"\n\n_Reply stopped._":normalizeCodeResponse(generatedText,latest,codeContinuation,latestUser?.codeContinuationLanguage||"");
+        if(generatedText||!m.stopped)pushToChat(chat,"assistant",finalText,{...(state.pendingWebSearch&&!m.stopped?{webSearch:state.pendingWebSearch}:{}),modelName:modelChoiceNames[state.pendingModelChoice]||"Echo 3",...(codeContinuation?{codeContinuation:true,codeContinuationLanguage:latestUser?.codeContinuationLanguage||""}:{})});
+      }
 
       state.pendingWebSearch=null;
       if(m.backend) state.backend=m.backend;
@@ -4601,10 +4793,11 @@ Local date/time: ${current}.${global}${local}`
       const isVisible=state.activeChatId===chat.id;
       renderHistory();
       if(isVisible)renderCurrent();
+      else if(!m.stopped&&m.partialReply)showToast("Partial reply saved in "+displayTitle(chat));
       else if(!m.stopped)showToast(`Reply finished in ${displayTitle(chat)}`);
 
       if(!runPendingNavigation()){
-        if(!m.stopped)requestTitle(chat.id);
+        if(!m.stopped&&!m.partialReply&&!m.rejected)requestTitle(chat.id);
         if(isVisible&&!isMobileUI()&&followLatest)input.focus({preventScroll:true});
       }
       flushDeferredTitles();
@@ -4614,6 +4807,11 @@ Local date/time: ${current}.${global}${local}`
 
     if(m.type==="error"){
       const failedChat=state.chats.find(item=>item.id===state.pendingChatId);
+      const resumeFailed=Boolean(pendingResume&&pendingResume.chatId===failedChat?.id);
+      const keptPartial=ai.native&&failedChat&&m.id===state.pendingId&&m.generationTimeout&&!pendingResume&&
+        state.pendingText.trim()&&!window.AtlasInlineUI.hasUnsupportedToolCall(state.pendingText,isCodeRequest(state.pendingRequest)||state.pendingCodeContinuation)&&
+        saveNativeReply(failedChat,{text:state.pendingText,partialReply:"interrupted"},state.pendingModelChoice,state.pendingWebSearch);
+      pendingResume=null;
       clearTimeout(state.generationWatchdog);state.generationWatchdog=null;
       clearTimeout(state.tokenPauseTimer);
       clearTimeout(state.streamRenderTimer);
@@ -4630,7 +4828,10 @@ Local date/time: ${current}.${global}${local}`
         state.modelFallbackReason=detail;
         updateModelControls();
       }
-      if(failedChat?.id===state.activeChatId)showFriendlyError(detail);
+      if((keptPartial||resumeFailed)&&failedChat?.id===state.activeChatId){
+        renderCurrent();
+        if(resumeFailed)showToast(detail);
+      }else if(failedChat?.id===state.activeChatId)showFriendlyError(detail);
       else if(failedChat)showToast(`Atlas couldn't finish the reply in ${displayTitle(failedChat)}`);
 
       state.pendingEl=null;
@@ -4703,11 +4904,8 @@ Local date/time: ${current}.${global}${local}`
     const request=++mentionRenderRequest;
     const projects=await loadMentionProjects();
     if(request!==mentionRenderRequest||mentionMenu.hidden)return;
-    const busy=state.generating||state.queued||secondaryJob||state.loading||state.titleGenerating;
-    const ultraReady=Boolean(window.atlasDesktop&&window.AtlasCoding?.run&&(state.modelChoice==="apex-ultra"||state.modelChoice==="ultra-code")&&!busy);
     const entries=[
-      {id:"ultra-code",label:"Atlas 7.5 Code",detail:ultraReady?"Use Atlas 7.5 Code for this request":!window.atlasDesktop?"Available in Atlas desktop":"Select Atlas 7.5 for this optional coding model",disabled:!ultraReady,token:"@Atlas 7.5 Code"},
-      {id:"image",label:"Image generation",detail:(navigator.gpu||window.atlasDesktop?.imagePrepare)?"Generate a local image with Image 1.1":"Image generation is unavailable",disabled:!(navigator.gpu||window.atlasDesktop?.imagePrepare),token:"@Image generation"}
+      {id:"image",label:"Create image",detail:(navigator.gpu||window.atlasDesktop?.imagePrepare)?"Generate a local image with Image 1.1":"Image generation is unavailable",disabled:!(navigator.gpu||window.atlasDesktop?.imagePrepare),token:"@Image generation"}
     ];
     if(window.AtlasWebSearch.available())entries.unshift({
       id:"web-search",label:"Web search",detail:"Find current sources for this reply",token:"@Web search"
@@ -4746,8 +4944,6 @@ Local date/time: ${current}.${global}${local}`
       const fastToggle=$("#fastModeToggle");
       if(fastToggle)fastToggle.click();
       else if(state.modelChoice.startsWith("apex-")&&!state.generating&&!state.queued&&!secondaryJob&&!state.loading&&!state.titleGenerating){state.fastMode=!state.fastMode;persistSettings();updateModelControls();showToast(`Fast mode ${state.fastMode?"on":"off"}`);}
-    }else if(item.id==="ultra-code"){
-      token=item.token;selectedMentionActions.set(chatId,{id:item.id,token});
     }else if(item.id==="image"||item.id==="web-search"){
       token=item.token;selectedMentionActions.set(chatId,{id:item.id,token});
     }else if(item.id==="project"){
@@ -4798,7 +4994,9 @@ Local date/time: ${current}.${global}${local}`
 
   let panelReturnFocus=null;
   let settingsReturn=null;
+  let modelContextPanel=null;
   function closePanel(panel){
+    if(panel===settingsModal){if(state.contextApplying)return;modelContextPanel?.discard();}
     panel.classList.remove("show");
     if(settingsReturn&&panel!==settingsModal){
       settingsModal.classList.add("show");
@@ -4827,6 +5025,7 @@ Local date/time: ${current}.${global}${local}`
 
     const open=()=>{
       panel.classList.add("show");
+      if(panel===settingsModal)void modelContextPanel?.open();
       panel.querySelector(".panel-close")?.focus();
     };
 
@@ -4851,7 +5050,7 @@ Local date/time: ${current}.${global}${local}`
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||
       (navigator.maxTouchPoints>1&&/Macintosh/i.test(navigator.userAgent));
   }
-  const modelChoiceNames={firefly:"Atlas 7.5 Mini",forge:"Atlas 7.5 Mini","apex-ultra":"Atlas 7.5","ultra-code":"Atlas 7.5 Code",poem3:"Image 1.1"};
+  const modelChoiceNames={firefly:"Echo 3",forge:"Echo 3","apex-ultra":"Chord 3"};
   const modelPicker=$("#modelPicker"),modelPickerTrigger=$("#modelPickerTrigger");
   const modelPickerNotice=$("#modelPickerNotice");
   const MODEL_LOAD_SWITCH_DELAY_MS=2000;
@@ -4878,9 +5077,9 @@ Local date/time: ${current}.${global}${local}`
     let choice=chat.modelChoice||initialModelChoice;
     if(hasReplyInOtherChat(chatId)&&!modelChoicesWhileBackground().has(choice)){
       choice="forge";
-      showToast("This chat is using Atlas 7.5 Mini while another reply runs.");
+      showToast("This chat is using Echo 3 while another reply runs.");
     }
-    state.modelChoice=choice;state.poem3Mode=choice==="poem3"&&Boolean(navigator.gpu||window.atlasDesktop?.imagePrepare);
+    state.modelChoice=choice;
     persistSettings();
     if(!hasReplyInOtherChat(chatId)&&!state.generating&&!(secondaryJob&&secondaryJob.chatId!==chatId)&&!(secondaryJob?.chatId===chatId)){
       if(ai.choice!==choice){
@@ -4890,12 +5089,12 @@ Local date/time: ${current}.${global}${local}`
         const prepare=()=>{
           if(ticket!==modelActivationTicket||state.activeChatId!==chatId)return;
           state.loading=false;
-          if(state.poem3Mode)startPoem3Preload();else startPreload();
+          startPreload();
         };
         if(needsDispose){state.loading=true;void ai._dispose().finally(prepare);}else prepare();
       }else{
         state.loaded=Boolean(ai.engine);state.loading=Boolean(ai.loadingPromise);
-        if(!state.loaded&&!state.loading){if(state.poem3Mode)startPoem3Preload();else startPreload();}
+        if(!state.loaded&&!state.loading){startPreload();}
       }
     }else{
       const useSecondary=secondaryChatId===chatId&&secondaryAi?.choice===choice;
@@ -4910,7 +5109,7 @@ Local date/time: ${current}.${global}${local}`
   function restoreActiveChatModel(){
     if(state.generating||state.queued||secondaryJob||state.titleGenerating)return;
     const chat=activeChat(),choice=chat.modelChoice||initialModelChoice;
-    state.modelChoice=choice;state.poem3Mode=choice==="poem3"&&Boolean(navigator.gpu||window.atlasDesktop?.imagePrepare);persistSettings();
+    state.modelChoice=choice;persistSettings();
     if(secondaryAi){const previous=secondaryAi;secondaryAi=null;secondaryChatId=null;void previous._dispose().catch(()=>{}).finally(()=>previous._detach?.());}
     if(ai.choice!==choice){
       const ticket=++modelActivationTicket,needsDispose=Boolean(ai.engine||ai.loadingPromise);
@@ -4918,10 +5117,10 @@ Local date/time: ${current}.${global}${local}`
       const prepare=()=>{
         if(ticket!==modelActivationTicket||state.activeChatId!==chat.id||state.generating||secondaryJob)return;
         state.loading=false;
-        if(state.poem3Mode)startPoem3Preload();else startPreload();
+        startPreload();
       };
       if(needsDispose){state.loading=true;void ai._dispose().finally(prepare);}else prepare();
-    }else if(!ai.engine&&!ai.loadingPromise&&!state.poem3Mode){
+    }else if(!ai.engine&&!ai.loadingPromise){
       state.loaded=false;state.loading=false;startPreload();
     }
     updateModelControls();setReplyControls(false);
@@ -4963,6 +5162,7 @@ Local date/time: ${current}.${global}${local}`
   function updateIntelligenceControls(){
     for(const button of nativeStopButtons){button.hidden=!state.loading;button.disabled=nativeSetupStopping;}
     const locked=contextSettingsLocked();
+    modelContextPanel?.refresh();
     intelligenceTrigger.disabled=locked;
     if(!intelligencePopover.hidden){
       const options=CONTEXT_OPTIONS[contextDraftProfile]||CONTEXT_OPTIONS.fixed;
@@ -4970,7 +5170,7 @@ Local date/time: ${current}.${global}${local}`
       intelligenceStops.querySelectorAll("button").forEach(button=>button.disabled=locked||options.length<2);
       $("#intelligenceNote").textContent=locked?"Finish the current message or model load before changing context.":
         contextDraftProfile==="fixed"?"This model has a fixed 4K context.":
-        contextDraftProfile==="ultra-code"?"Saved for Atlas 7.5 Code’s next run. Close × to save.":"Close × to save and apply this context.";
+      "Close × to save and apply this context.";
     }
   }
   function updateIntelligenceDraft(){
@@ -4979,7 +5179,7 @@ Local date/time: ${current}.${global}${local}`
     const index=contextDraftProfile==="fixed"?0:contextDraftPreferences[contextDraftProfile]||0;
     const option=options[index]||options[0];
     const label=contextLabel(option);
-    $("#intelligenceProfileTitle").textContent=contextDraftProfile==="ultra-code"?"Atlas 7.5 Code":
+    $("#intelligenceProfileTitle").textContent=
       contextDraftProfile==="apex-ultra"?modelChoiceNames["apex-ultra"]:
       contextDraftProfile==="apex-pro"?modelChoiceNames["apex-pro"]:modelChoiceNames[state.modelChoice]||"Atlas";
     $("#intelligenceValue").textContent=label;
@@ -5012,7 +5212,7 @@ Local date/time: ${current}.${global}${local}`
     const note=$("#intelligenceNote");
     note.textContent=contextSettingsLocked()?"Finish the current message or model load before changing context.":
       contextDraftProfile==="fixed"?"This model has a fixed 4K context.":
-      contextDraftProfile==="ultra-code"?"Saved for Atlas 7.5 Code’s next run. Close × to save.":"Close × to save and apply this context.";
+      "Close × to save and apply this context.";
     updateIntelligenceControls();
   }
   function positionIntelligencePopover(){
@@ -5091,8 +5291,8 @@ Local date/time: ${current}.${global}${local}`
     state.effort=value;state.contextPreferences.effort=value;
     state.contextWindowSize=contextWindowForChoice(state.modelChoice,state.contextPreferences,value);
     persistSettings();updateModelControls();
-    if(wasLoaded&&previousWindow!==state.contextWindowSize)await reloadSelectedModel();
-    else if(!state.loaded&&!state.loading&&!state.poem3Mode)startPreload();
+    if(!window.AtlasModelContext&&wasLoaded&&previousWindow!==state.contextWindowSize)await reloadSelectedModel();
+    else if(!state.loaded&&!state.loading)startPreload();
   }
   function playApexEffortFeedback(){
     if(state.reduceMotion)return;
@@ -5145,7 +5345,7 @@ Local date/time: ${current}.${global}${local}`
       state.loading=false;modelLoadSwitchPending=false;
       if(ai.native)nativeSetupStopping=false;
       updateModelControls();
-      if(state.poem3Mode)startPoem3Preload();else startPreload();
+      startPreload();
     }catch(error){
       if(ticket!==modelLoadSwitchTicket)return;
       modelLoadSwitchPending=false;modelLoadInterruptCooldownUntil=0;
@@ -5159,45 +5359,41 @@ Local date/time: ${current}.${global}${local}`
     const mobile=isModelPickerMobile(),deviceMemory=Number(navigator.deviceMemory)||0,limitedPC=!window.atlasDesktop&&!mobile&&deviceMemory>0&&deviceMemory<8;
     const visibleRuntime=secondaryChatId===state.activeChatId&&secondaryAi?.choice===state.modelChoice?secondaryAi:ai.choice===state.modelChoice?ai:null;
     state.loaded=Boolean(visibleRuntime?.engine);state.loading=state.poem3Loading||Boolean(visibleRuntime?.loadingPromise);
-    if((mobile||limitedPC)&&(state.modelChoice.startsWith("apex-")||state.modelChoice==="ultra-code")){
+    if((mobile||limitedPC)&&(state.modelChoice.startsWith("apex-"))){
       state.modelChoice="forge";state.qualityMode="balanced";state.codingMode=false;persistSettings();
     }
     state.contextPreferences.effort=state.effort;
     state.contextWindowSize=contextWindowForChoice(state.modelChoice,state.contextPreferences,state.effort);
     if(visibleRuntime?.native&&visibleRuntime.nativeMeta?.choice===state.modelChoice)state.contextWindowSize=Math.min(state.contextWindowSize,visibleRuntime.nativeMeta.contextWindow);
-    const isApex=state.modelChoice==="apex-ultra",isEffortModel=isApex||state.modelChoice==="ultra-code";
-    const imageMode=state.poem3Mode,imageAvailable=Boolean(navigator.gpu||window.atlasDesktop?.imagePrepare);
-    const poem3Button=modelPicker.querySelector('[data-model-choice="poem3"]');
-    if(poem3Button){poem3Button.disabled=!imageAvailable;poem3Button.classList.toggle("model-option-disabled",!imageAvailable);}
-    const poem3Note=$("#poem3Note");if(poem3Note)poem3Note.textContent=!imageAvailable?"Image generation is not available here":state.poem3Ready?"Ready on this device":state.poem3Loading?(state.poem3ProgressLabel||"Getting the image model ready…"):"Local · about 10.2 GB; HD/4K add 67 MB";
-    const imageFormatControls=$("#imageFormatControls");if(imageFormatControls){imageFormatControls.hidden=!imageMode||!window.atlasDesktop?.imagePrepare;$("#imageAspectRatio").value=state.imageAspectRatio;$("#imageResolution").value=state.imageResolution;}
+    const isEffortModel=state.modelChoice==="apex-ultra";
+    updateImageFormatControls();
     intelligenceTrigger.hidden=true;
     if(!intelligencePopover.hidden)void closeIntelligencePanel(false,false);
-    const name=imageMode?modelChoiceNames.poem3:(modelChoiceNames[state.modelChoice]||modelChoiceNames.forge);
+    const name=modelChoiceNames[state.modelChoice]||modelChoiceNames.forge;
     $("#modelPickerCurrent").textContent=name;
     const effortTrigger=$("#effortPickerTrigger"),effortCurrent=$("#effortPickerCurrent"),effortLocked=state.generating||state.queued||secondaryJob||state.loading||state.titleGenerating||state.contextApplying;
-    effortTrigger.hidden=!isEffortModel||imageMode;effortTrigger.disabled=effortLocked;effortTrigger.setAttribute("aria-expanded",String(!$("#effortPicker").hidden));
+    effortTrigger.hidden=!isEffortModel;effortTrigger.disabled=effortLocked;effortTrigger.setAttribute("aria-expanded",String(!$("#effortPicker").hidden));
     effortCurrent.textContent=state.effort[0].toUpperCase()+state.effort.slice(1);
     $("#effortPicker").querySelectorAll("[data-effort]").forEach(option=>{
       const selected=option.dataset.effort===state.effort;option.disabled=effortLocked;option.setAttribute("aria-selected",String(selected));option.classList.toggle("selected",selected);
     });
     const backgroundChoice=backgroundReplyChoice(),allowedWhileBackground=modelChoicesWhileBackground();
     modelPicker.querySelectorAll("[data-model-choice]").forEach(button=>{
-      const choice=button.dataset.modelChoice,largeChoice=choice==="apex-ultra"||choice==="ultra-code";
+      const choice=button.dataset.modelChoice,largeChoice=choice==="apex-ultra";
       button.hidden=((mobile||limitedPC)&&largeChoice)||(Boolean(backgroundChoice)&&!allowedWhileBackground.has(choice));
       button.disabled=Boolean((state.generating&&state.pendingChatId===state.activeChatId)||(secondaryJob?.chatId===state.activeChatId));
     });
-    input.placeholder=imageMode?"Describe the image you want…":"Imagine anything";
+    input.placeholder="Imagine anything";
     document.querySelectorAll("[data-model-choice]").forEach(button=>{
-      const selected=imageMode?button.dataset.modelChoice==="poem3":button.dataset.modelChoice===state.modelChoice;
+      const selected=button.dataset.modelChoice===state.modelChoice;
       button.setAttribute("aria-pressed",String(selected));button.classList.toggle("selected",selected);
     });
     $("#activeModelName").textContent=name;
     const runtime=visibleRuntime?(visibleRuntime.native?visibleRuntime.nativeMeta?.modelId:visibleRuntime.modelId)||"":"";
     const actual=runtime.replace(/-(q4f16_1|q4f32_1)-MLC$/i,"").replace(/-Instruct/g,"").replace(/-/g," ");
-    $("#activeRuntimeName").textContent=imageMode?"On-device images":actual||"Getting ready…";
+    $("#activeRuntimeName").textContent=actual||"Getting ready…";
     const fallback=(visibleRuntime?.modelTier==="fallback")||Boolean(state.modelFallbackReason);
-    $("#modelStatus").textContent=imageMode?"Images are created on this device. First use downloads several GB once.":fallback
+    $("#modelStatus").textContent=fallback
       ? "This device couldn’t run the preferred model, so Atlas switched to a smaller one. Replies may be less capable."
       : "Your selection may use a compatible model for this device. ‘Running on’ shows which model is loaded.";
     $("#fallbackDetails").hidden=!state.modelFallbackReason;$("#fallbackReason").textContent=state.modelFallbackReason;
@@ -5209,51 +5405,54 @@ Local date/time: ${current}.${global}${local}`
     void closeIntelligencePanel(false,false);
     updateModelControls();modelPickerNotice.hidden=true;modelPicker.hidden=false;app.classList.add("model-picker-open");modelPickerTrigger.setAttribute("aria-expanded","true");
     startModelLoadCooldownNotice();
-    const selectedChoice=state.poem3Mode?"poem3":state.modelChoice;
+    const selectedChoice=state.modelChoice;
     modelPicker.querySelector(`[data-model-choice="${selectedChoice}"]`)?.focus({preventScroll:true});
   }
   async function chooseModel(choice){
-    if(!modelChoiceNames[choice]||(isModelPickerMobile()&&(choice.startsWith("apex-")||choice==="ultra-code"))||(choice==="poem3"&&!(navigator.gpu||window.atlasDesktop?.imagePrepare)))return;
+    if(state.contextApplying)return;
+    if(!modelChoiceNames[choice]||(isModelPickerMobile()&&(choice.startsWith("apex-"))))return;
     const chat=activeChat(),backgroundBusy=hasReplyInOtherChat(chat.id),currentChoice=backgroundBusy?state.modelChoice:(chat.modelChoice||state.modelChoice);
     if(modelLoadSwitchPending){
       if(choice===currentChoice){closeModelPicker(true);return;}
       startModelLoadCooldownNotice();return;
     }
     if((state.generating&&state.pendingChatId===chat.id)||secondaryJob?.chatId===chat.id){modelPickerNotice.textContent="Let this chat finish its reply before switching models.";modelPickerNotice.hidden=false;return;}
-    if(backgroundBusy&&!modelChoicesWhileBackground().has(choice)){modelPickerNotice.textContent="While another reply runs, use Atlas 7.5 Mini or the model already running.";modelPickerNotice.hidden=false;return;}
+    if(backgroundBusy&&!modelChoicesWhileBackground().has(choice)){modelPickerNotice.textContent="While another reply runs, use Echo 3 or the model already running.";modelPickerNotice.hidden=false;return;}
     if(state.titleGenerating||state.queued){modelPickerNotice.textContent="Let Atlas finish preparing the current reply before switching models.";modelPickerNotice.hidden=false;return;}
     if(state.poem3Loading){modelPickerNotice.textContent="Let Image 1.1 finish loading before switching models.";modelPickerNotice.hidden=false;return;}
     const interruptingModelLoad=state.loading&&Boolean(ai.loadingPromise);
     if(state.loading&&!interruptingModelLoad){modelPickerNotice.textContent="Atlas is preparing the model. Try switching again in a moment.";modelPickerNotice.hidden=false;return;}
     if(interruptingModelLoad&&choice!==currentChoice&&Date.now()<modelLoadInterruptCooldownUntil){startModelLoadCooldownNotice();return;}
     closeModelPicker(true);
-    const previousModelName=modelChoiceNames[currentChoice]||"Atlas 7.5 Mini";
-    const wasPoem3=currentChoice==="poem3";
-    chat.modelChoice=choice;state.modelChoice=choice;state.poem3Mode=choice==="poem3";persist();persistSettings();
+    const previousModelName=modelChoiceNames[currentChoice]||"Echo 3";
+    chat.modelChoice=choice;state.modelChoice=choice;persist();persistSettings();
     if(backgroundBusy){
       updateModelControls();
       if(choice!==currentChoice)recordModelSwitch(previousModelName,modelChoiceNames[choice]);
       showToast(`${modelChoiceNames[choice]} is selected for this chat.`);return;
     }
-    if(choice==="poem3"){
-      if(wasPoem3){if(railStatus.dataset.state==="error")startPoem3Preload();return;}
-      state.poem3Mode=true;updateModelControls();
-      if(interruptingModelLoad)await interruptModelLoadAndRestart();else startPoem3Preload();
-      return;
-    }
-    state.poem3Mode=false;
-    if(currentChoice===choice){persistSettings();updateModelControls();if(choice.startsWith("apex-"))playApexEffortFeedback();if(wasPoem3||!state.loaded){ai.choice=choice;startPreload();}return;}
-    state.qualityMode=choice==="apex-ultra"||choice==="ultra-code"?"large":"balanced";state.codingMode=false;ai.choice=choice;
+    if(currentChoice===choice){persistSettings();updateModelControls();if(choice.startsWith("apex-"))playApexEffortFeedback();if(!state.loaded){ai.choice=choice;startPreload();}return;}
+    state.qualityMode=choice==="apex-ultra"?"large":"balanced";state.codingMode=false;ai.choice=choice;
     state.contextWindowSize=contextWindowForChoice(state.modelChoice,state.contextPreferences,state.effort);
-    state.modelFallbackReason="";persistSettings();updateModelControls();if(choice==="apex-ultra"||choice==="ultra-code")playApexEffortFeedback();recordModelSwitch(previousModelName,modelChoiceNames[choice]);
+    state.modelFallbackReason="";persistSettings();updateModelControls();if(choice==="apex-ultra")playApexEffortFeedback();recordModelSwitch(previousModelName,modelChoiceNames[choice]);
     if(interruptingModelLoad)await interruptModelLoadAndRestart();
     else if(state.loaded)await reloadSelectedModel();
     else startPreload();
   }
   modelPickerTrigger.onclick=openModelPicker;
+  function updateImageFormatControls(){
+    const action=selectedMentionActions.get(activeChat().id);
+    const explicit=action?.id==="image"&&input.value.includes(action.token);
+    const candidate={content:input.value,mentions:explicit?["image"]:[]};
+    $("#imageFormatControls").hidden=!window.atlasDesktop?.imagePrepare||
+      !window.AtlasImageTool.applies(candidate,activeChat().messages.at(-1));
+    $("#imageAspectRatio").value=state.imageAspectRatio;
+    $("#imageResolution").value=state.imageResolution;
+  }
+  input.addEventListener("input",updateImageFormatControls);
   $("#imageAspectRatio").onchange=()=>{state.imageAspectRatio=Object.prototype.hasOwnProperty.call(IMAGE_ASPECTS,$("#imageAspectRatio").value)?$("#imageAspectRatio").value:"1:1";persistSettings();};
   $("#imageResolution").onchange=()=>{state.imageResolution=["1k","1080p","4k"].includes($("#imageResolution").value)?$("#imageResolution").value:"1k";persistSettings();};
-  $("#settingsChooseModelBtn").onclick=()=>{closePanel(settingsModal);openModelPicker();};
+  $("#settingsChooseModelBtn").onclick=()=>{if(state.contextApplying)return;closePanel(settingsModal);openModelPicker();};
   effortPickerTrigger.onclick=openEffortPicker;
   effortPicker.querySelectorAll("[data-effort]").forEach(option=>option.addEventListener("click",()=>chooseEffort(option.dataset.effort)));
   document.addEventListener("pointerdown",event=>{if(!event.target.closest(".effort-picker")&&!event.target.closest(".effort-picker-trigger"))closeEffortPicker();});
@@ -5287,8 +5486,38 @@ Local date/time: ${current}.${global}${local}`
     state.activeModelTier="";state.activeRuntimeModel="";state.modelFallbackReason="";
     await ai._dispose();
     updateModelControls();
-    if(!state.poem3Mode)startPreload();
+    startPreload();
     state.contextApplying=false;updateIntelligenceControls();
+  }
+
+  if(ai.native&&window.AtlasModelContext){
+    const loadedContextRuntime=choice=>[ai,secondaryAi].find(runtime=>runtime?.engine&&runtime.nativeMeta?.choice===choice);
+    const locked=()=>Boolean(contextSettingsLocked()||pendingProjectContextChatId||state.poem3Generating||ai.pendingLoadId);
+    modelContextPanel=window.AtlasModelContext.mount($("#settingsModelContext"),{
+      choice:()=>state.modelChoice,
+      saved:choice=>window.AtlasModelContext.saved(state.contextPreferences,choice),
+      running:choice=>loadedContextRuntime(choice)?.nativeMeta,
+      info:()=>window.atlasDesktop.inferenceInfo(),
+      locked,
+      async apply(choice,tokens){
+        if(locked())throw Error("Wait for Atlas to finish before applying context.");
+        const runtime=loadedContextRuntime(choice);
+        state.contextApplying=true;
+        setReplyControls(false);
+        send.disabled=true;
+        try{
+          const applied=runtime?await runtime.applyContext(tokens):null;
+          state.contextPreferences.native={...state.contextPreferences.native,[choice]:tokens};
+          persistSettings();
+          return applied;
+        }finally{
+          state.contextApplying=false;
+          updateModelControls();
+          setReplyControls(false);
+          flushDeferredTitles();
+        }
+      }
+    });
   }
 
   const settingsTabs=Array.from(settingsModal.querySelectorAll('[role="tab"]'));
@@ -5485,6 +5714,10 @@ Local date/time: ${current}.${global}${local}`
         void window.AtlasWebSearch.cancel(stoppedId);
         state.pendingEl?.root?.remove();
         ai.onmessage({data:{type:"done",id:stoppedId,stopped:true,text:""}});
+      }else if(imageRoute){
+        imageRoute.controller.abort();
+        void window.atlasDesktop?.inferenceCancel({id:imageRoute.id,runtimeId:ai.runtimeId});
+        if(!ai.native)ai.engine?.interruptGenerate?.();
       }else if(state.poem3Generating)poem3AbortController?.abort();
       else ai.postMessage({type:"interrupt"});
     }else{
@@ -5494,7 +5727,7 @@ Local date/time: ${current}.${global}${local}`
 
   if(new URLSearchParams(location.search).get("new")==="1"){
     const c=blankChat();
-    c.modelChoice=state.poem3Mode?"poem3":state.modelChoice;
+    c.modelChoice=state.modelChoice;
     state.chats.push(c);
     state.activeChatId=c.id;
     activateChatModel(c.id);

@@ -6,7 +6,7 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { setTimeout: pause } = require('node:timers/promises');
-const { RELEASE, runtimeFor, modelFor, contextFor } = require('./native-catalog.cjs');
+const { RELEASE, MIN_CONTEXT, runtimeFor, modelFor, contextFor, contextLimits } = require('./native-catalog.cjs');
 const { loadModelInstructions, withModelInstructions } = require('./model-instructions.cjs');
 const { downloadVerified, unpackRuntime } = require('./native-download.cjs');
 
@@ -15,15 +15,27 @@ function requestId(id) {
   if (typeof id !== 'string' || !/^[\w:.-]{1,120}$/.test(id)) throw failure('Invalid model request.');
   return id;
 }
-function messagesFor(messages) {
+function messagesFor(messages, byteLimit = 300000) {
   if (!Array.isArray(messages) || !messages.length || messages.length > 128) throw failure('The conversation is too large for this request.');
   let bytes = 0;
   return messages.map(message => {
     if (!message || !['system', 'user', 'assistant'].includes(message.role) || typeof message.content !== 'string') throw failure('Invalid conversation message.');
     bytes += Buffer.byteLength(message.content);
-    if (bytes > 300000) throw failure('Shorten this conversation before sending it to the local model.');
+    if (bytes > byteLimit) throw failure('Shorten this conversation before sending it to the local model.');
     return { role: message.role, content: message.content };
   });
+}
+const isReply = kind => ['chat', 'plan', 'code'].includes(kind);
+const replyBytes = server => Math.max(300000, (server.contextWindow || 0) * 8);
+const replyLimit = value => Math.max(1, Math.min(8192, Math.floor(Number(value) || 2048)));
+
+function templateOptions(kind, value) {
+  const continuation = isReply(kind) && value.continuation === true;
+  const direct = isReply(kind) && value.direct === true;
+  return {
+    chat_template_kwargs: { enable_thinking: !continuation && !direct && !['verify', 'summary', 'title'].includes(kind) },
+    ...(continuation ? { continue_final_message: 'content', add_generation_prompt: false } : {})
+  };
 }
 async function* readSSE(body, signal) {
   const decoder = new TextDecoder();
@@ -62,7 +74,7 @@ class NativeInference {
   constructor({ directory, emit = () => {}, platform = process.platform, arch = process.arch, fetchImpl = fetch, spawnImpl = spawn }) {
     this.directory = directory; this.emit = emit; this.platform = platform; this.arch = arch;
     this.fetch = fetchImpl; this.spawn = spawnImpl; this.server = null; this.ready = null;
-    this.loading = null; this.jobs = new Map(); this.phase = 'idle'; this.lastLog = '';
+    this.loading = null; this.jobs = new Map(); this.phase = 'idle'; this.lastLog = ''; this.lastReply = null;
   }
   notify(type, detail, extra = {}) {
     const now = Date.now();
@@ -73,7 +85,8 @@ class NativeInference {
   }
   info() {
     return { native: true, release: RELEASE, phase: this.phase, totalMemory: os.totalmem(), freeMemory: os.freemem(),
-      cpus: os.availableParallelism?.() || os.cpus().length, ready: this.ready, lastLog: this.lastLog };
+      cpus: os.availableParallelism?.() || os.cpus().length, ready: this.ready, lastLog: this.lastLog, lastReply: this.lastReply,
+      contextLimits: contextLimits(os.totalmem()) };
   }
   async runtime(cpu, signal) {
     const record = runtimeFor(this.platform, this.arch, cpu);
@@ -123,8 +136,12 @@ class NativeInference {
     const id = requestId(value.id), choice = value.choice;
     const model = modelFor(choice);
     runtimeFor(this.platform, this.arch);
-    const context = contextFor(value.contextWindow, os.totalmem()), key = `${choice}:${context}`;
-    if (this.ready?.key === key) return Promise.resolve(this.ready);
+    const context = contextFor(value.contextWindow, os.totalmem(), choice), key = `${choice}:${context}`;
+    const exact = value.exactContext === true;
+    if (exact && value.contextWindow !== context) {
+      return Promise.reject(failure('This context size is unavailable for this model and device.', 'CONTEXT_LIMIT'));
+    }
+    if (this.ready?.key === key && (!exact || this.ready.contextWindow === context)) return Promise.resolve(this.ready);
     if (this.loading) {
       if (this.loading.key === key) return this.loading.promise;
       return Promise.reject(failure('Wait for the current model to finish loading.'));
@@ -149,6 +166,7 @@ class NativeInference {
           try {
             const runtime = await this.runtime(cpu, controller.signal);
             const meta = await this.startServer(runtime, modelPath, context, cpu, controller.signal);
+            if (exact && meta.contextWindow !== context) throw failure('The runner could not allocate the requested context.');
             this.server.choice = choice;
             this.server.instructions = instructions;
             this.notify('verifying', `Checking that ${model.label} can reply…`);
@@ -230,7 +248,7 @@ class NativeInference {
           if (!properties.ok) throw failure('The local runner could not report its context size.');
           const props = await properties.json();
           const actualContext = Number(props.default_generation_settings?.n_ctx);
-          if (!Number.isInteger(actualContext) || actualContext < 512 || actualContext > 32768) throw failure('The local runner reported an invalid context size.');
+          if (!Number.isInteger(actualContext) || actualContext < MIN_CONTEXT || actualContext > context) throw failure('The local runner reported an invalid context size.');
           server.contextWindow = actualContext;
           return { lease, contextWindow: actualContext, backend: `native-${!cpu && server.offloaded > 0 ? runtime.backend : 'cpu'}`, runtime: runtime.key };
       }
@@ -238,36 +256,141 @@ class NativeInference {
     }
     throw failure('The model could not finish loading into memory within three minutes.', 'TIMEOUT');
   }
-  async complete(value = {}, parentSignal) {
-    const id = requestId(value.id), inputMessages = messagesFor(value.messages);
+  serverFor(value) {
     const server = this.server;
     if (!server || (value.lease && value.lease !== server.lease)) throw failure('The local model needs to be loaded again.');
+    return server;
+  }
+  async replyMessages(inputMessages, server) {
+    const choice = server.choice || this.ready?.choice || String(this.ready?.key || '').split(':')[0];
+    const instructions = server.instructions || await loadModelInstructions(choice);
+    if (server.contextWindow <= 4096) {
+      const profile = { ...instructions, prompt: instructions.marker + '\nYou are ' + modelFor(choice).label +
+        '. Preserve the user’s requirements. Base answers on supplied facts and use only explicitly available actions.' };
+      return messagesFor(withModelInstructions(inputMessages, choice, profile), replyBytes(server));
+    }
+    return messagesFor(withModelInstructions(inputMessages, choice, instructions), replyBytes(server));
+  }
+  async runnerJson(server, endpoint, body, signal) {
+    const response = await this.fetch('http://127.0.0.1:' + server.port + endpoint, {
+      method: 'POST', signal,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + server.apiKey },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw failure('The local runner could not measure this conversation with the selected model’s chat template.');
+    return data;
+  }
+  async fitReply(server, messages, options, value, signal) {
+    const contextWindow = server.contextWindow;
+    const requested = replyLimit(value.max_tokens);
+    const newestUser = messages.findLastIndex(message => message.role === 'user');
+    if (newestUser < 1) throw failure('The reply needs a user message.');
+    const keepFrom = Number.isInteger(value.keepFrom) ? Math.max(1, Math.min(newestUser, value.keepFrom)) : newestUser;
+    const starts = messages.flatMap((message, index) => index <= keepFrom && message.role === 'user' ? [index] : []);
+    if (!starts.length) throw failure('The reply needs a user message before the supplied code.');
+    const counts = new Map();
+    const count = async start => {
+      if (counts.has(start)) return counts.get(start);
+      const { prompt } = await this.runnerJson(server, '/apply-template', {
+        messages: [messages[0], ...messages.slice(start)], ...options
+      }, signal);
+      if (typeof prompt !== 'string') throw failure('The local runner returned an invalid chat prompt.');
+      const { tokens } = await this.runnerJson(server, '/tokenize', { content: prompt, add_special: true, parse_special: true }, signal);
+      if (!Array.isArray(tokens)) throw failure('The local runner returned an invalid token count.');
+      counts.set(start, tokens.length);
+      return tokens.length;
+    };
+    let summaryReserve = value.planSummary && value.hasOlder ? 480 : 0;
+    const room = tokens => contextWindow - tokens - summaryReserve - 8;
+    const plan = (historyStart, promptTokens, maxTokens) => ({ historyStart, promptTokens, maxTokens, contextWindow });
+    const full = await count(starts[0]);
+    if (room(full) >= requested) return plan(starts[0], full, requested);
+
+    const protectedTokens = await count(starts.at(-1));
+    const minReply = Math.min(384, requested);
+    // Reserve summary space when older turns will move out of the verbatim prompt.
+    if (value.planSummary && (value.hasOlder || starts.length > 1) && contextWindow - protectedTokens >= minReply + 488) summaryReserve = 480;
+    if (room(protectedTokens) < minReply) summaryReserve = 0;
+    if (room(protectedTokens) < minReply) {
+      throw failure('The latest request and its required context leave too little space for a reply in this model’s ' +
+        contextWindow.toLocaleString('en-US') + '-token window. Shorten the request, split the code into parts, or choose a larger context.', 'CONTEXT_LIMIT');
+    }
+    const maxTokens = Math.min(requested, room(protectedTokens));
+    let low = 0, high = starts.length - 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (room(await count(starts[mid])) >= maxTokens) high = mid;
+      else low = mid + 1;
+    }
+    return plan(starts[low], await count(starts[low]), maxTokens);
+  }
+  async planContext(value = {}) {
+    const server = this.serverFor(value);
     if (this.jobs.size) throw failure('The local model is already working on another request.');
     const kind = String(value.kind || 'chat');
-    let messages = inputMessages;
-    if (['chat', 'plan', 'code'].includes(kind)) {
-      const choice = server.choice || this.ready?.choice || String(this.ready?.key || '').split(':')[0];
-      const instructions = server.instructions || await loadModelInstructions(choice);
-      messages = messagesFor(withModelInstructions(inputMessages, choice, instructions));
+    if (!isReply(kind) || !server.contextWindow) throw failure('The local model context is unavailable.');
+    const input = messagesFor(value.messages, replyBytes(server));
+    if (input[0].role !== 'system' || input.slice(1).some(message => message.role === 'system')) {
+      throw failure('Invalid conversation instructions.');
     }
+    const messages = await this.replyMessages(input, server);
+    const plan = await this.fitReply(server, messages, templateOptions(kind, value),
+      { ...value, planSummary: true }, AbortSignal.timeout(20000));
+    if (this.server !== server) throw failure('The local model changed while checking the conversation.');
+    return plan;
+  }
+  async complete(value = {}, parentSignal) {
+    const id = requestId(value.id);
+    const server = this.serverFor(value);
+    if (this.jobs.size) throw failure('The local model is already working on another request.');
+    const kind = String(value.kind || 'chat');
+    const inputMessages = messagesFor(value.messages, isReply(kind) ? replyBytes(server) : undefined);
     const controller = new AbortController(), job = { id, controller };
     this.jobs.set(id, job);
     const signal = parentSignal ? AbortSignal.any([controller.signal, parentSignal]) : controller.signal;
-    const limits = { plan: 180000, chat: 480000, code: 1200000, project: 1200000, 'project-action': 1200000, 'project-edit': 1200000, 'project-html': 1200000, title: 45000, summary: 90000, verify: 90000 };
+    const limits = { plan: 180000, chat: 480000, code: 1200000, project: 1200000, 'project-action': 1200000, 'project-edit': 1200000, 'project-html': 1200000, 'image-route': 90000, title: 45000, summary: 90000, verify: 90000 };
     const limit = limits[value.kind] || limits.chat;
     const timeout = () => controller.abort(failure('Apex stopped responding. Its desktop runner was reset; send again to retry.', 'TIMEOUT'));
     const absolute = setTimeout(timeout, limit);
-    let idle, text = '', finishReason = null;
+    let idle, text = '', finishReason = null, toolCall = false, lastReasoningPing = 0;
+    let usage = null, promptTokens = null, maxTokens = replyLimit(value.max_tokens);
+    const report = reason => {
+      const result = { finishReason: reason, contextWindow: server.contextWindow, maxTokens,
+        promptTokens: usage?.prompt_tokens ?? promptTokens, completionTokens: usage?.completion_tokens ?? null,
+        model: server.choice, backend: this.ready?.backend };
+      if (isReply(kind) || kind.startsWith('project')) {
+        if (this.lastReplyRequestId === id) result.firstFinishReason = this.lastReply.firstFinishReason ?? this.lastReply.finishReason;
+        this.lastReply = result;
+        this.lastReplyRequestId = id;
+      }
+      return result;
+    };
     const armIdle = () => { clearTimeout(idle); idle = setTimeout(timeout, Math.min(limit, 120000)); };
     armIdle();
     try {
-      const maxTokens = Math.max(1, Math.min(8192, Math.floor(Number(value.max_tokens) || 2048)));
+      let messages = isReply(kind) ? await this.replyMessages(inputMessages, server) : inputMessages;
+      const options = templateOptions(kind, value);
+      if (isReply(kind) && server.contextWindow) {
+        const plan = await this.fitReply(server, messages, options, value, AbortSignal.any([signal, AbortSignal.timeout(20000)]));
+        messages = [messages[0], ...messages.slice(plan.historyStart)];
+        promptTokens = plan.promptTokens;
+        maxTokens = plan.maxTokens;
+      }
       const temperature = Math.max(0, Math.min(1, Number(value.temperature) || 0));
       this.emit({ type: 'reply-phase', id, detail: value.kind === 'summary' ? 'Organizing earlier messages…' : 'Waiting for the first response…' });
       const response = await this.fetch(`http://127.0.0.1:${server.port}/v1/chat/completions`, {
         method: 'POST', signal,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${server.apiKey}` },
-        body: JSON.stringify({ model: 'local', messages, stream: true, max_tokens: maxTokens, temperature,
+        body: JSON.stringify({ model: 'local', messages, stream: true, stream_options: { include_usage: true }, max_tokens: maxTokens, temperature,
+          ...(kind === 'image-route' ? { response_format: { type: 'json_object', schema: {
+            type: 'object', required: ['action', 'prompt', 'question'], additionalProperties: false,
+            properties: {
+              action: { enum: ['generate', 'clarify', 'chat'] },
+              prompt: { type: 'string' },
+              question: { type: 'string' }
+            }
+          } } } : {}),
           ...(kind === 'project' ? { response_format: { type: 'json_object' } } : {}),
           ...(['project-action', 'project-edit'].includes(kind) ? { response_format: { type: 'json_object', schema: {
             type: 'object', required: ['commands', 'done'], additionalProperties: false,
@@ -285,7 +408,8 @@ class NativeInference {
           ...(kind === 'project-html' ? { response_format: { type: 'json_object', schema: {
             type: 'object', properties: { html: { type: 'string' } }, required: ['html'], additionalProperties: false
           } } } : {}),
-          top_p: 0.9, min_p: 0, repeat_penalty: 1.1, chat_template_kwargs: { enable_thinking: true } })
+          top_p: 0.9, min_p: 0, repeat_penalty: 1.1, ...options,
+          ...(options.chat_template_kwargs.enable_thinking ? { reasoning_budget_tokens: Math.floor(maxTokens / 3) } : {}) })
       });
       if (!response.ok || !response.body) {
         const detail = await response.json().catch(() => null);
@@ -294,18 +418,29 @@ class NativeInference {
       for await (const chunk of readSSE(response.body, signal)) {
         const choice = chunk.choices?.[0];
         const delta = String(choice?.delta?.content || '');
-        if (delta || choice?.delta?.reasoning_content) armIdle();
+        const reasoning = Boolean(choice?.delta?.reasoning_content);
+        if (delta || reasoning) armIdle();
         if (delta) text += delta;
         if (text.length > 2 * 1024 ** 2) throw failure('The local reply exceeded its size limit.');
         finishReason = choice?.finish_reason || finishReason;
-        this.emit({ type: 'chunk', id, chunk });
+        toolCall ||= finishReason === 'tool_calls' || Boolean(choice?.delta?.tool_calls?.length || choice?.delta?.function_call);
+        if (chunk.usage) usage = chunk.usage;
+        if (delta || choice?.finish_reason) {
+          this.emit({ type: 'chunk', id, chunk: { choices: [{ delta: { content: delta }, finish_reason: choice?.finish_reason }] } });
+        }
+        if (reasoning && Date.now() - lastReasoningPing >= 5000) {
+          lastReasoningPing = Date.now();
+          this.emit({ type: 'reasoning-activity', id });
+        }
       }
       signal.throwIfAborted();
-      if (!text.trim()) throw failure('Apex returned an empty reply. Try sending again.');
-      return { text, finishReason, stopped: false };
+      const diagnostics = report(finishReason || 'interrupted');
+      if (!text.trim() && !isReply(kind)) throw failure('The local model returned an empty reply. Try sending again.');
+      return { text, finishReason, stopped: false, toolCall, diagnostics };
     } catch (error) {
       const reason = signal.aborted ? signal.reason : error;
-      if (reason?.code === 'STOPPED') return { text, finishReason: 'stop', stopped: true };
+      if (reason?.code === 'STOPPED') return { text, finishReason: 'stop', stopped: true, toolCall, diagnostics: report('cancelled') };
+      report(reason?.code === 'TIMEOUT' ? 'timeout' : reason?.code === 'CONTEXT_LIMIT' ? 'context' : 'error');
       if (reason?.code === 'TIMEOUT') {
         await this.stopServer();
         this.emit({ type: 'runtime-reset', detail: reason.message });

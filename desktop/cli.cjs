@@ -10,16 +10,16 @@ const { NativeInference } = require('./native-inference.cjs');
 const { MODELS } = require('./native-catalog.cjs');
 
 const MODEL_ALIASES = {
+  chord: 'apex-ultra',
+  'chord-3': 'apex-ultra',
   atlas: 'apex-ultra',
   'atlas-7.5': 'apex-ultra',
   apex: 'apex-ultra',
   'apex-ultra': 'apex-ultra',
-  code: 'ultra-code',
-  ultracode: 'ultra-code',
-  'ultra-code': 'ultra-code',
+  echo: 'forge',
+  'echo-3': 'forge',
   mini: 'forge',
   'atlas-7.5-mini': 'forge',
-  'atlas-7.5-code': 'ultra-code',
   forge: 'forge',
   firefly: 'forge'
 };
@@ -92,7 +92,7 @@ function formatSize(bytes) {
 
 function modelRows() {
   return Object.entries(MODELS).map(([key, model]) => {
-    const aliases = key === 'apex-ultra' ? 'atlas' : key === 'ultra-code' ? 'code' : 'mini';
+    const aliases = key === 'apex-ultra' ? 'chord' : 'echo';
     const size = model.files.reduce((total, file) => total + file.size, 0);
     return `  ${aliases.padEnd(8)} ${model.label.padEnd(22)} ${formatSize(size)}`;
   }).join('\n');

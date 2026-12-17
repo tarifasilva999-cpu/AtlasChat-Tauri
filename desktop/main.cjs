@@ -136,9 +136,13 @@ app.whenReady().then(async () => {
   handle('info', () => ({ version: 1, researchConfigured: !!researchOrigin(), platforms: ['python', 'web'] }));
   handle('inferenceInfo', () => inference.info());
   handle('inferenceLoad', value => inferenceFor(value).load(value));
+  handle('inferenceContext', async value => {
+    try { return { ok: true, ...await inferenceFor(value).planContext(value) }; }
+    catch (error) { return { ok: false, message: String(error.message || error), code: error.code }; }
+  });
   handle('inferenceComplete', async value => {
     try { return { ok: true, ...await inferenceFor(value).complete(value) }; }
-    catch (error) { return { ok: false, message: String(error.message || error), timeout: error.code === 'TIMEOUT' }; }
+    catch (error) { return { ok: false, message: String(error.message || error), code: error.code, timeout: error.code === 'TIMEOUT' }; }
   });
   handle('inferenceCancel', value => inferenceFor(value).cancel(value));
   handle('inferenceUnload', async value => {
@@ -204,16 +208,6 @@ app.whenReady().then(async () => {
   handle('model', async value => {
     const run = await store.read(runId(value.id)); run.actualModel = String(value.model).slice(0, 160);
     await store.put(run); return run;
-  });
-  handle('chooseCoder', async value => {
-    const fallback = value?.fallback === true;
-    const result = await dialog.showMessageBox(win, { type: 'question',
-      message: fallback ? 'The Ultra Code model could not load.' : 'Use the Ultra Code model?',
-      detail: fallback ? 'Continue with the selected Atlas model?'
-        : 'This optional model is a one-time download of about 4.3 GB and needs additional available memory.',
-      buttons: fallback ? ['Use current model', 'Cancel'] : ['Load Ultra Code model', 'Use current model', 'Cancel'],
-      defaultId: fallback ? 1 : 2, cancelId: fallback ? 1 : 2, noLink: true });
-    return fallback ? (result.response === 0 ? 'standard' : 'cancel') : ['coder', 'standard', 'cancel'][result.response];
   });
   const execute=id=>verifyProject({store,runner,preview,checking,cancelled},id);
   handle('check',execute);

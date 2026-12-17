@@ -30,7 +30,7 @@ npm run chat -- --model apex --yes
 
 The release workflow attaches a self-contained `atlas-cli-win-x64.zip` with Node.js, the local inference modules, and required runtime dependency. The installer stores versioned files under `%LOCALAPPDATA%\AtlasChatCLI`.
 
-Open **Projects** in the sidebar to create a workspace, import a ZIP, resume a project, or start another chat in it. Atlas 7.5, Atlas 7.5 Mini and Atlas 7.5 Code can use the project workflow. Existing project cards and legacy runs remain readable and migrate in place.
+Open **Projects** in the sidebar to create a workspace, import a ZIP, resume a project, or start another chat in it. Chord 3 and Echo 3 can use the project workflow. Existing project cards and legacy runs remain readable and migrate in place.
 
 ## Workspace and conversations
 
@@ -68,7 +68,7 @@ Context selection ranks filenames, symbols and matching source, then adds direct
 
 ## Models and usage
 
-Atlas produces a short architecture and file plan for medium and large tasks; simple edits use the existing project context. The optional Atlas 7.5 Code model loader preserves download confirmation, cancellation and fallback. The task transcript records planning, project actions and command results. The context budget can be supplied through the adapter's `projectContextWindow` property; the default is 4,096 tokens.
+Atlas produces a short architecture and file plan for medium and large tasks; simple edits use the existing project context. The task transcript records planning, project actions and command results. The context budget can be supplied through the adapter's `projectContextWindow` property; the default is 4,096 tokens.
 
 | Complexity | Maximum model calls | Maximum automatic repairs | Maximum research calls |
 | --- | --- | --- | --- |

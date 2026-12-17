@@ -2,15 +2,13 @@
 (() => {
   'use strict';
   const bridge = window.atlasDesktop;
-  const CODER = 'atlas-native-code';
-  const CODER_READY = 'atlas-75-code-ready-v1';
   const PREF = 'atlas-coding-preferences-v1';
-  const PROJECT_MODELS = new Set(['firefly', 'forge', 'apex-ultra', 'ultra-code']);
+  const PROJECT_MODELS = new Set(['firefly', 'forge', 'apex-ultra']);
   let hooks, active, bundleRestore = () => {};
   let sidebarProjectsOpen = false, sidebarProjectsCache = [], sidebarProjectRequest = 0;
   let expandedProjectIds = new Set(), renamingProjectId = null, projectRenderTimer = null;
-  let coderLayer, coderBar, coderPercent, coderDetail, pendingCoderLoad = null, projectFilesView = null, projectWorkspaceCleanup = () => {}, projectWorkspaceExit = null;
-  let preferences = { research: true, coder: false, limitGeneration: false };
+  let dialogLayer, projectFilesView = null, projectWorkspaceCleanup = () => {}, projectWorkspaceExit = null;
+  let preferences = { research: true, limitGeneration: false };
   try { Object.assign(preferences, JSON.parse(localStorage.getItem(PREF) || '{}')); } catch {}
   const cache = new Map();
   const node = (tag, text, className) => {
@@ -23,77 +21,27 @@
     }
     return el;
   };
-  function closeCoderPanel() {
+  function closeProjectDialog() {
     projectWorkspaceCleanup(); projectWorkspaceCleanup = () => {};
-    coderLayer?.remove(); coderLayer = null;
-    coderBar = coderPercent = coderDetail = null;
+    dialogLayer?.remove(); dialogLayer = null;
     projectFilesView = null;
     projectWorkspaceExit = null;
   }
-  function coderPanel(title, detail) {
-    closeCoderPanel();
+  function projectDialog(title, detail) {
+    closeProjectDialog();
     const layer = node('div', undefined, 'coding-dialog-scrim');
     const dialog = node('section', undefined, 'coding-dialog');
     dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true');
     const eyebrow = node('small', 'ATLAS PROJECTS', 'coding-dialog-eyebrow');
     const heading = node('h2', title); heading.id = 'coding-dialog-title'; dialog.setAttribute('aria-labelledby', heading.id);
     dialog.append(eyebrow, heading, node('p', detail, 'coding-dialog-copy'));
-    layer.append(dialog); document.body.append(layer); coderLayer = layer;
+    layer.append(dialog); document.body.append(layer); dialogLayer = layer;
     return { layer, dialog };
   }
-  function requestCoderDownload() {
-    return new Promise(resolve => {
-      const { layer, dialog } = coderPanel('Download Atlas 7.5 Code?',
-        'This optional coding model downloads once (about 7.4 GB) and needs extra available memory. Atlas can use it for demanding project tasks.');
-      let settled = false;
-      const finish = choice => {
-        if (settled) return; settled = true;
-        document.removeEventListener('keydown', onKeydown);
-        closeCoderPanel(); resolve(choice);
-      };
-      const onKeydown = event => { if (event.key === 'Escape') finish('cancel'); };
-      const actions = node('div', undefined, 'coding-dialog-actions');
-      const load = node('button', 'Download Atlas 7.5 Code', 'coding-dialog-primary'); load.type = 'button'; load.onclick = () => finish('coder');
-      const standard = node('button', 'Use Atlas 7.5'); standard.type = 'button'; standard.onclick = () => finish('standard');
-      const cancelButton = node('button', 'Cancel'); cancelButton.type = 'button'; cancelButton.onclick = () => finish('cancel');
-      actions.append(load, standard, cancelButton); dialog.append(actions);
-      layer.addEventListener('pointerdown', event => { if (event.target === layer) finish('cancel'); });
-      document.addEventListener('keydown', onKeydown);
-      load.focus();
-    });
-  }
-  function showCoderProgress(info = {}, title = 'Downloading Atlas 7.5 Code', detail = 'Preparing the model download on this device.', cancelable = true) {
-    const { dialog } = coderPanel(title, detail);
-    const status = node('div', undefined, 'coding-download-status');
-    coderPercent = node('span', 'Preparing…'); coderDetail = node('span', 'The model will be saved for later use.');
-    status.append(coderPercent, coderDetail);
-    const track = node('div', undefined, 'coding-download-track');
-    track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', 'Model loading progress');
-    track.setAttribute('aria-valuemin', '0'); track.setAttribute('aria-valuemax', '100');
-    coderBar = node('div', undefined, 'coding-download-bar'); track.append(coderBar);
-    dialog.append(status, track);
-    if (cancelable) {
-      const actions = node('div', undefined, 'coding-dialog-actions');
-      const cancelButton = node('button', 'Stop task'); cancelButton.type = 'button';
-      cancelButton.title = 'Stops this coding run. A model transfer already in progress may finish in the background.';
-      cancelButton.onclick = () => { if (active) { active.coderDownloadCancelled = true; cancel(); } };
-      actions.append(cancelButton); dialog.append(actions);
-    }
-    updateCoderProgress(info);
-  }
-  function updateCoderProgress(info = {}) {
-    if (!coderBar || !coderPercent || !coderDetail) return;
-    const raw = Number(info.progress);
-    const percent = Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
-    coderBar.style.width = percent + '%';
-    coderBar.parentElement?.setAttribute('aria-valuenow', String(Math.round(percent)));
-    coderPercent.textContent = percent > 0 ? Math.floor(percent) + '%' : 'Preparing…';
-    coderDetail.textContent = String(info.text || 'Downloading and preparing the model on this device.');
-  }
   function savePreferences(value) {
-    if (value) preferences = { research: value.research === true, coder: value.coder === true, limitGeneration: value.limitGeneration === true };
+    if (value) preferences = { research: value.research === true, limitGeneration: value.limitGeneration === true };
     localStorage.setItem(PREF, JSON.stringify(preferences));
-    for (const key of ['research', 'coder', 'limitGeneration']) {
+    for (const key of ['research', 'limitGeneration']) {
       const input = document.querySelector('[data-coding-preference="' + key + '"]');
       if (input) input.checked = preferences[key];
     }
@@ -106,7 +54,7 @@
       message.kind !== 'coding-project' && !window.AtlasInlineUI?.hasUnsupportedToolCall?.(message.content));
   }
   function projectModelName(choice) {
-    return ({ firefly: 'Atlas 7.5 Mini', forge: 'Atlas 7.5 Mini', 'apex-ultra': 'Atlas 7.5', 'ultra-code': 'Atlas 7.5 Code' })[choice] || 'Atlas';
+    return ({ firefly: 'Echo 3', forge: 'Echo 3', 'apex-ultra': 'Chord 3' })[choice] || 'Atlas';
   }
   function explainTaskFailure(text, chat) {
     const question = String(text || '').toLowerCase().replace(/['’]/g, '');
@@ -253,114 +201,6 @@
     throw new Error(lastFailure === 'truncated'
       ? 'The local model ran out of room for a complete workspace action, even after retrying. Saved files were kept.'
       : 'The local model returned an invalid workspace action after retrying. Saved files were kept.');
-  }
-  async function selectModel(request, forceCoder = false) {
-    let previous = hooks.ai.modelId;
-    if (previous === CODER) return true;
-    if (!forceCoder && !preferences.coder) return false;
-    if (!forceCoder) {
-      await stage('Selecting model', 'Checking whether Atlas 7.5 Code fits this project task.');
-      if (active.task?.complexity === 'small') return false;
-    }
-    const installed = localStorage.getItem(CODER_READY) === '1';
-    if (!forceCoder && !installed) {
-      const choice = await requestCoderDownload();
-      stopped();
-      if (choice === 'cancel') { active.coderDownloadCancelled = true; throw new Error('Coding model selection cancelled.'); }
-      if (choice === 'standard') return false;
-    }
-    active.baseModelId = previous || active.baseModelId;
-    active.baseModelVariant = hooks.ai.variant || active.baseModelVariant;
-    active.baseModelTier = hooks.state.activeModelTier || active.baseModelTier;
-    showCoderProgress({}, installed ? 'Loading Atlas 7.5 Code' : 'Downloading Atlas 7.5 Code',
-      installed ? 'Loading the downloaded model on this device.' : 'Preparing the model download on this device.');
-    const priorProgress = hooks.ai.onCodingProgress;
-    hooks.ai.onCodingProgress = updateCoderProgress;
-    try {
-      active.loadingModel = true;
-      await hooks.ai._dispose();
-      stopped();
-      const session = active;
-      const loading = hooks.ai._createEngine({ id: CODER });
-      pendingCoderLoad = loading;
-      loading.then(async engine => {
-        if (active !== session || session.stopped) {
-          await engine.unload().catch(() => {});
-          if (pendingCoderLoad === loading) pendingCoderLoad = null;
-          if (session.baseModelId) await restoreBaseModel(session);
-          unlockCoderRetry();
-        } else if (pendingCoderLoad === loading) pendingCoderLoad = null;
-      }).catch(async () => {
-        if (pendingCoderLoad === loading) pendingCoderLoad = null;
-        if ((active !== session || session.stopped) && session.baseModelId) await restoreBaseModel(session);
-        unlockCoderRetry();
-      });
-      hooks.ai.engine = await abortable(loading);
-      hooks.ai.modelId = CODER;
-      hooks.ai.variant = 'Atlas 7.5 Code';
-      stopped();
-      active.coderSelected = true;
-      try { localStorage.setItem(CODER_READY, '1'); } catch {}
-    } catch (error) {
-      if (active.stopped) throw error;
-      closeCoderPanel();
-      const fallback = await bridge.chooseCoder({ fallback: true, actual: previous });
-      stopped();
-      if (fallback !== 'standard' || !previous) throw new Error('Coding model unavailable. No replacement was used.');
-      await hooks.ai._dispose();
-      hooks.ai.engine = await abortable(hooks.ai._createEngine({ id: previous }));
-      hooks.ai.modelId = previous;
-      hooks.ai.variant = previous;
-    } finally {
-      hooks.ai.onCodingProgress = priorProgress || null;
-      closeCoderPanel();
-    }
-    hooks.state.loaded = !!hooks.ai.engine;
-    hooks.state.loading = false;
-    hooks.state.activeModelLabel = hooks.ai.variant;
-    hooks.state.activeRuntimeModel = hooks.ai.modelId;
-    hooks.state.activeModelTier = hooks.ai.modelId === CODER ? 'coding' : (active.baseModelTier || hooks.state.activeModelTier);
-    hooks.state.modelFallbackReason = '';
-    hooks.ai.workerStarting = false;
-    active.loadingModel = false;
-    hooks.ready();
-    hooks.updateModels();
-    return hooks.ai.modelId === CODER;
-  }
-  async function restoreBaseModel(run) {
-    if (!run?.baseModelId) return;
-    if (run.baseModelRestoring) return;
-    run.baseModelRestoring = true;
-    const priorProgress = hooks.ai.onCodingProgress;
-    showCoderProgress({}, 'Restoring Atlas 7.5', 'Loading the chat model for your next message.', false);
-    hooks.ai.onCodingProgress = updateCoderProgress;
-    run.loadingModel = true;
-    try {
-      await hooks.ai._dispose();
-      hooks.ai.engine = await hooks.ai._createEngine({ id: run.baseModelId });
-      hooks.ai.modelId = run.baseModelId;
-      hooks.ai.variant = run.baseModelVariant;
-      hooks.ai.workerStarting = false;
-      hooks.state.loaded = !!hooks.ai.engine;
-      hooks.state.loading = false;
-      hooks.state.activeModelLabel = hooks.ai.variant;
-      hooks.state.activeRuntimeModel = hooks.ai.modelId;
-      hooks.state.activeModelTier = run.baseModelTier || 'ultra';
-      hooks.state.modelFallbackReason = '';
-      hooks.ready(); hooks.updateModels();
-    } catch {
-      hooks.state.loaded = !!hooks.ai.engine;
-      hooks.state.loading = false;
-      hooks.toast('Atlas 7.5 could not be reloaded after the coding task. Use the model picker to reload it.');
-    } finally {
-      run.loadingModel = false;
-      run.baseModelRestoring = false;
-      hooks.ai.onCodingProgress = priorProgress || null;
-      closeCoderPanel();
-    }
-  }
-  function unlockCoderRetry() {
-    document.querySelectorAll('[data-coding-retry]').forEach(button => { button.disabled = false; button.removeAttribute('title'); });
   }
   async function research(query) {
     if (!preferences.research || !query) {
@@ -721,7 +561,7 @@
       if (recovery) await stage('Recovering', 'Using the workspace results to find the next edit.');
     }
   }
-  async function run(request, existingMessage = null, forceCoder = false, verificationOnly = false, showPreview = false, chatId = null) {
+  async function run(request, existingMessage = null, verificationOnly = false, showPreview = false, chatId = null) {
     if (active) return;
     const state = hooks.state;
     const chat = hooks.getChat(chatId || state.activeChatId);
@@ -730,12 +570,8 @@
     message.content = 'Understanding';
     message.kind = 'coding-project'; message.modelName = projectModelName(chat.modelChoice || hooks.state.modelChoice);
     message.codingRequest = request;
-    message.codingDownloadCancelled = false;
     delete message.projectTaskError;
-    active = { message, chat, statusLabel: 'Understanding', id: null, task: null, temporary:false, revision:0, hashes:new Map(), completeReads:new Set(), mutations:0, limitGeneration:preferences.limitGeneration === true, stopped: false, controller: new AbortController(),
-      baseModelId: message.codingBaseModelId || null,
-      baseModelVariant: message.codingBaseModelVariant || null,
-      baseModelTier: message.codingBaseModelTier || null };
+    active = { message, chat, statusLabel: 'Understanding', id: null, task: null, temporary:false, revision:0, hashes:new Map(), completeReads:new Set(), mutations:0, limitGeneration:preferences.limitGeneration === true, stopped: false, controller: new AbortController() };
     hooks.persist(); hooks.render();
     const timer = active.limitGeneration ? setTimeout(() => cancel(), 10 * 60 * 1000) : null;
     let poll, result, summary, previousSourceHash;
@@ -797,8 +633,6 @@
         if(runData.files.length&&!/\b(?:entry[ -]?point|runtime|migrat(?:e|ion)|port to|switch to python|switch to node)\b/i.test(request)){plan.runtime=runData.runtime;plan.entrypoint=runData.entrypoint;}
         await command('SET_MANIFEST',{...plan,baseRevision:active.revision});
       }
-      const usingCoder = verificationOnly ? hooks.ai.modelId===CODER : await selectModel(request, forceCoder);
-      message.modelName = usingCoder ? 'Atlas 7.5 Code' : projectModelName(active.chat.modelChoice || hooks.state.modelChoice);
       refresh(await bridge.model({ id: active.id, model: hooks.ai.modelId || 'unknown' }));
       hooks.persist(); hooks.render();
       await stage('Planning',verificationOnly?'Checking the current project files.':(String(plan.summary || brief).slice(0,600)+(Array.isArray(plan.files)&&plan.files.length?'\n'+plan.files.map(file=>'• '+file.path+' — '+String(file.purpose||'').slice(0,120)).join('\n'):'')));
@@ -865,20 +699,14 @@
         if(previewResult?.exitCode!==0)hooks.toast('The preview still reports an error. See project details for its output.');
       }
     } catch (error) {
-      message.content = active.coderDownloadCancelled ? 'Coding model selection cancelled.' : error.message;
+      message.content = error.message;
       message.projectTaskError=error.message;
-      if (active.coderDownloadCancelled) {
-        message.codingBaseModelId = active.baseModelId || null;
-        message.codingBaseModelVariant = active.baseModelVariant || null;
-        message.codingBaseModelTier = active.baseModelTier || null;
-      }
       if (active.id && active.task) {
         await bridge.event({ id: active.id, stage: active.stopped ? 'Stopped' : 'Incomplete', text: error.message }).catch(() => {});
       }
     } finally {
       clearTimeout(timer); clearInterval(poll);
       if (active.stopped) await hooks.ai._dispose(true);
-      if ((active.coderSelected || (active.coderDownloadCancelled && !pendingCoderLoad)) && active.baseModelId) await restoreBaseModel(active);
       if (active.id) {
         if(active.task)await command('FINISH_TASK',{status:active.stopped?'interrupted':result?.passed?'checked':'incomplete'}).catch(()=>{});
         const done = await (active.task?bridge.finish({ id: active.id, status: active.stopped ? 'interrupted' : 'finished' }):bridge.read(active.id)).catch(() => null);
@@ -924,7 +752,6 @@
   }
   function cancel() {
     if (!active) return false;
-    if (active.loadingModel && !active.coderSelected) active.coderDownloadCancelled = true;
     active.stopped = true;
     active.controller.abort();
     if (hooks.ai.native && hooks.ai.pendingLoadId) void bridge.inferenceCancel({ id: hooks.ai.pendingLoadId });
@@ -1018,31 +845,31 @@
       container.append(history);
     }
     const actions = node('div', undefined, 'coding-project-actions');
-    if(task&&['incomplete','interrupted'].includes(task.status)){const resume=node('button','Continue task');resume.type='button';resume.disabled=!!active||!hooks.ai.engine;resume.onclick=()=>window.AtlasCoding.run('Continue the previous project task, using its saved work and results: '+task.request,null,false,false,false,task.chatId);actions.append(resume);}
+    if(task&&['incomplete','interrupted'].includes(task.status)){const resume=node('button','Continue task');resume.type='button';resume.disabled=!!active||!hooks.ai.engine;resume.onclick=()=>window.AtlasCoding.run('Continue the previous project task, using its saved work and results: '+task.request,null,false,false,task.chatId);actions.append(resume);}
     const download = node('button', run.status==='checked'?'Download ZIP':'Export draft ZIP'); download.type = 'button'; download.disabled = !run.files.length;
     download.onclick = () => bridge.exportProject(run.id).catch(e => hooks.toast(e.message)); actions.append(download);
     if (run.runtime === 'web' && run.lastCheck?.needsPreview) {
       const preview = node('button', 'Preview'); preview.type = 'button';
-      preview.onclick = () => window.AtlasCoding.run('Run and preview this project, fixing errors first.',null,false,true,true); actions.append(preview);
+      preview.onclick = () => window.AtlasCoding.run('Run and preview this project, fixing errors first.',null,true,true); actions.append(preview);
     }
     const runButton=node('button','Run and repair');runButton.disabled=!!active||!run.files.length||!PROJECT_MODELS.has(hooks.state.modelChoice)||!hooks.ai.engine;
     if(runButton.disabled&&!active&&run.files.length)runButton.title='Load an Atlas chat model to run checks and repair errors.';
-    runButton.onclick=()=>window.AtlasCoding.run('Run this project and fix any errors found.',null,false,true);
+    runButton.onclick=()=>window.AtlasCoding.run('Run this project and fix any errors found.',null,true);
     const workspaceButton=node('button','Open project workspace');workspaceButton.type='button';
     workspaceButton.onclick=()=>openProjectWorkspace(run,'files');
     actions.append(workspaceButton,runButton);
     container.append(actions);
   }
   function editFile(id,path,read) {
-    const {dialog}=coderPanel(path,'Changes are saved to the shared project workspace.');
+    const {dialog}=projectDialog(path,'Changes are saved to the shared project workspace.');
     const editor=node('textarea',read.content,'project-editor');editor.rows=18;editor.spellcheck=false;editor.readOnly=read.truncated;dialog.append(editor);
     const save=node('button','Save changes');save.disabled=read.truncated||!!active;
     // Revision and hash are captured when the editor opens, never refreshed just to bypass a conflict.
     bridge.read(id).then(run=>{const revision=run.revision;
       save.onclick=()=>bridge.projectCommand({id,name:'WRITE_FILE',args:{path,content:editor.value,baseHash:read.hash,baseRevision:revision},chatId:hooks.getChat().id})
-        .then(()=>bridge.read(id)).then(run=>{closeCoderPanel();refresh(run);touchProjectChats(id);}).catch(e=>hooks.toast(e.message));
+        .then(()=>bridge.read(id)).then(run=>{closeProjectDialog();refresh(run);touchProjectChats(id);}).catch(e=>hooks.toast(e.message));
     }).catch(e=>hooks.toast(e.message));
-    const close=node('button','Close');close.onclick=closeCoderPanel;dialog.append(save,close);
+    const close=node('button','Close');close.onclick=closeProjectDialog;dialog.append(save,close);
   }
   function projectChats(projectId) {
     return (hooks.state.chats || []).filter(chat => chat.projectId === projectId ||
@@ -1101,7 +928,7 @@
   function viewProjectFiles(project) { openProjectWorkspace(project, 'overview'); }
   function openProjectWorkspace(project, initialTab = 'overview') {
     if(projectWorkspaceExit&&!projectWorkspaceExit())return;
-    const {layer,dialog}=coderPanel(project.title || 'Project','Files, chats, and shared notes stay together here.');
+    const {layer,dialog}=projectDialog(project.title || 'Project','Files, chats, and shared notes stay together here.');
     layer.classList.add('project-workspace-scrim');
     dialog.classList.add('project-workspace-dialog');
     document.querySelector('.main')?.append(layer);
@@ -1130,7 +957,7 @@
     const tabButtons=new Map();
     let state={run:null,tab:initialTab,selectedPath:'',read:null,readRevision:-1,loading:false,editing:false,renaming:false,renameDraft:'',draft:'',dirty:false,stale:false,notesDirty:false,notesStale:false,noteRevision:-1,saveError:'',readToken:0};
     const previousFocus=document.activeElement;
-    function closeWorkspace(){closeCoderPanel();if(previousFocus?.isConnected)previousFocus.focus();}
+    function closeWorkspace(){closeProjectDialog();if(previousFocus?.isConnected)previousFocus.focus();}
     projectWorkspaceExit=()=>{if(!hasUnsavedChanges())return false;closeWorkspace();return true;};
     function workspaceKeydown(event){if(event.key==='Escape'){event.preventDefault();if(hasUnsavedChanges())closeWorkspace();}}
     document.addEventListener('keydown',workspaceKeydown);
@@ -1607,20 +1434,20 @@
       try{const project=await bridge.importProject();if(!project)return;expandedProjectIds.add(project.id);await refreshSidebarProjects();openProjectWorkspace(project,'overview');}
       catch(error){hooks.toast(error.message);}return;
     }
-    const {dialog}=coderPanel('New project','Give your project a name and an optional brief for Atlas.');
+    const {dialog}=projectDialog('New project','Give your project a name and an optional brief for Atlas.');
     const form=node('form',undefined,'project-new-form');
     const nameLabel=node('label','Project name'),name=node('input');name.required=true;name.maxLength=100;name.autocomplete='off';name.placeholder='What are you working on?';nameLabel.append(name);
     const briefLabel=node('label','Project brief · optional'),brief=node('textarea');brief.rows=4;brief.maxLength=2800;brief.placeholder='Purpose, decisions, and constraints Atlas should remember.';briefLabel.append(brief);
     const actions=node('div',undefined,'coding-dialog-actions'),create=node('button','Create project','coding-dialog-primary'),cancelButton=node('button','Cancel');
-    create.type='submit';cancelButton.type='button';cancelButton.onclick=closeCoderPanel;actions.append(create,cancelButton);form.append(nameLabel,briefLabel,actions);dialog.append(form);
+    create.type='submit';cancelButton.type='button';cancelButton.onclick=closeProjectDialog;actions.append(create,cancelButton);form.append(nameLabel,briefLabel,actions);dialog.append(form);
     form.onsubmit=async event=>{
       event.preventDefault();const title=name.value.trim();if(!title){name.focus();return;}create.disabled=true;let project;
       try{
         project=await bridge.create({title,runtime:'web',entrypoint:'index.html'});
         if(brief.value.trim())await bridge.projectCommand({id:project.id,name:'SET_PROJECT_MEMORY',args:{memory:{guidance:brief.value.trim()},baseRevision:project.revision}});
-        project=await bridge.read(project.id);expandedProjectIds.add(project.id);closeCoderPanel();await refreshSidebarProjects();openProjectWorkspace(project,'overview');
+        project=await bridge.read(project.id);expandedProjectIds.add(project.id);closeProjectDialog();await refreshSidebarProjects();openProjectWorkspace(project,'overview');
       }catch(error){
-        if(project){closeCoderPanel();await refreshSidebarProjects();openProjectWorkspace(project,'overview');hooks.toast('Project created. Could not save the brief: '+error.message);}
+        if(project){closeProjectDialog();await refreshSidebarProjects();openProjectWorkspace(project,'overview');hooks.toast('Project created. Could not save the brief: '+error.message);}
         else{hooks.toast(error.message);create.disabled=false;}
       }
     };
@@ -1696,15 +1523,7 @@
     if (!workspaceId) {
       delete container.dataset.codingProject;
       container.replaceChildren();
-      if (message.content === 'Coding model selection cancelled.') {
-        const row = node('div', undefined, 'coding-cancel-card');
-        row.append(node('span', message.content));
-        const download = node('button', 'Download Atlas 7.5 Code'); download.type = 'button';
-        download.dataset.codingRetry = 'true';
-        if (pendingCoderLoad) { download.disabled = true; download.title = 'Waiting for the canceled model load to finish.'; }
-        download.onclick = () => run(message.codingRequest || '', message, true);
-        row.append(download); container.append(row);
-      } else container.textContent = message.content || message.projectTaskError || 'This coding task did not produce a result. Please try again.';
+      container.textContent = message.content || message.projectTaskError || 'This coding task did not produce a result. Please try again.';
       return;
     }
     if (!bridge) { container.textContent = message.content + '\nOpen the desktop app to access this project.'; return; }
@@ -1779,13 +1598,13 @@
     importZip.onclick=()=>{if(active){hooks.toast('Finish or stop the active task before creating a project.');return;}document.querySelector('#settingsModal .panel-close')?.click();createSidebarProject(true);};
     projectActions.append(create,importZip);section.append(projectActions,node('h4','Project preferences','coding-settings-heading'));
     const preferenceList=node('div',undefined,'coding-preference-list');
-    for (const [key, label] of [['research', 'Look up documentation online'], ['coder', 'Offer the optional Atlas 7.5 Code model'], ['limitGeneration', 'Limit coding generation']]) {
+    for (const [key, label] of [['research', 'Look up documentation online'], ['limitGeneration', 'Limit coding generation']]) {
       const row = node('label',undefined,'coding-setting-row'), input = node('input'); input.type = 'checkbox'; input.checked = preferences[key];
       input.dataset.codingPreference = key;
       input.onchange = () => { preferences[key] = input.checked; savePreferences(); };
       row.append(node('span',label,'coding-setting-label'),input,node('span',undefined,'coding-setting-toggle')); preferenceList.append(row);
     }
-    section.append(preferenceList,node('p', 'When enabled, Atlas caps model calls and stops after 10 minutes. Otherwise, coding can continue in steps until it finishes or you press Stop.','coding-settings-note'),node('p', 'Atlas 7.5 Code downloads about 7.4 GB once. Python and npm checks need Docker; simple web previews run in Atlas.','coding-settings-note'));
+    section.append(preferenceList,node('p', 'When enabled, Atlas caps model calls and stops after 10 minutes. Otherwise, coding can continue in steps until it finishes or you press Stop.','coding-settings-note'),node('p', 'Python and npm checks need Docker; simple web previews run in Atlas.','coding-settings-note'));
     const restore = node('button',undefined,'coding-settings-restore'); restore.type = 'button';
     restore.append(projectIcon('M12 4v11m0-11L8 8m4-4 4 4M5 14v5h14v-5'),node('span','Restore desktop bundle'));
     restore.onclick = restoreBundle;

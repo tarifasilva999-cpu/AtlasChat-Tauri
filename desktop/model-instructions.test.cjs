@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadModelInstructions, withModelInstructions } = require('./model-instructions.cjs');
 
-for (const choice of ['apex-ultra', 'ultra-code', 'forge']) {
+for (const choice of ['apex-ultra', 'forge']) {
   test(`${choice} uses one leading system message and one profile`, async () => {
     const profile = await loadModelInstructions(choice);
     const user = { role: 'user', content: 'Hello' };

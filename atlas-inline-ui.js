@@ -78,7 +78,7 @@ Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put 
   function hasUnsupportedToolCall(value, includeFencedCode = false) {
     const text = String(value || '');
     const source = includeFencedCode ? text : text.replace(/^[ \t]*`{3}[^\r\n]*\r?\n[\s\S]*?(?:^[ \t]*`{3}[^\r\n]*|(?![\s\S]))/gm, '');
-    return /<\|(?:tool_call|tool_result|tool_response)(?:\|)?>|<\/(?:tool_call|tool_result|tool_response)>/i.test(source) ||
+    return /<\|tool_(?:call|result|response)(?:_(?:start|end))?(?:\|)?>|<\/?tool_(?:call|result|response)\s*>/i.test(source) ||
       /\bcall:(?:CodeEdit|CodeInterpreter)\s*\{/i.test(source) ||
       /\b(?:file_path|old_string|new_string)\s*:\s*<\|/i.test(source);
   }

@@ -6,7 +6,6 @@ const path = require('node:path');
 const PROFILE_ROOT = path.resolve(__dirname, '..', 'model-instructions');
 const PROFILES = Object.freeze({
   'apex-ultra': Object.freeze({ id: 'atlas-7.5', file: 'atlas-7.5.md' }),
-  'ultra-code': Object.freeze({ id: 'atlas-7.5-code', file: 'atlas-7.5-code.md' }),
   forge: Object.freeze({ id: 'atlas-7.5-mini', file: 'atlas-7.5-mini.md' }),
   firefly: Object.freeze({ id: 'atlas-7.5-mini', file: 'atlas-7.5-mini.md' })
 });

@@ -18,17 +18,12 @@ const RUNTIMES = {
 const file = (name, size, sha256) => ({ name, size, sha256 });
 const MODELS = {
   'apex-ultra': {
-    label: 'Atlas 7.5', tier: 'apex', minimumGB: 8,
+    label: 'Chord 3', tier: 'apex', minimumGB: 8, contextLimit: 262144,
     repo: 'unsloth/Qwen3.5-4B-GGUF', revision: 'e87f176479d0855a907a41277aca2f8ee7a09523',
     files: [file('Qwen3.5-4B-Q4_K_M.gguf', 2740937888, '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4')]
   },
-  'ultra-code': {
-    label: 'Atlas 7.5 Code', tier: 'ultra-code', minimumGB: 12,
-    repo: 'yuxinlu1/gemma-4-12B-agentic-fable5-composer2.5-v2-3.5x-tau2-GGUF', revision: '190a31365a6b80a692349be34ccdac730cad4fe4',
-    files: [file('gemma4-v2-Q4_K_M.gguf', 7381381664, '0b9506cab36f7f818e34f9c0f5a3d6568d0b37100f3a3e1092e2eec3c4c96791')]
-  },
   forge: {
-    label: 'Atlas 7.5 Mini', tier: 'mobile', minimumGB: 4,
+    label: 'Echo 3', tier: 'mobile', minimumGB: 4, contextLimit: 131072,
     repo: 'openbmb/MiniCPM5-2B-GGUF', revision: '2079a22f3beaa4e306449978533478fe0522f4b3',
     files: [file('MiniCPM5-2B-Q4_K_M.gguf', 1561318368, 'ec2d5801640099e97d8d7e8003ad4d81f336e757811f03a26173dddf386602fd')]
   }
@@ -49,9 +44,23 @@ function modelFor(choice) {
   if (!model) throw new Error('Select an available Atlas model.');
   return model;
 }
-function contextFor(requested, totalBytes) {
+const MIN_CONTEXT = 2048;
+const CONTEXT_STEP = 256;
+function contextLimits(totalBytes) {
   const gb = totalBytes / 1024 ** 3;
-  const ceiling = gb >= 24 ? 32768 : gb >= 12 ? 16384 : 8192;
-  return Math.max(4096, Math.min(ceiling, Math.floor(Number(requested) || 8192), 32768));
+  const deviceLimit = gb >= 56 ? 262144 : gb >= 28 ? 131072 : gb >= 24 ? 65536 :
+    gb >= 20 ? 32768 : gb >= 18 ? 18432 : gb >= 12 ? 16384 : gb >= 10 ? 12288 : 8192;
+  return {
+    deviceLimit,
+    models: Object.fromEntries(Object.entries(MODELS).map(([choice, model]) => [choice, {
+      maxTokens: Math.min(deviceLimit, model.contextLimit), modelLimit: model.contextLimit
+    }]))
+  };
 }
-module.exports = { RELEASE, MODELS, runtimeFor, modelFor, contextFor };
+function contextFor(requested, totalBytes, choice = 'apex-ultra') {
+  const limit = contextLimits(totalBytes).models[choice === 'firefly' ? 'forge' : choice].maxTokens;
+  const tokens = Number(requested);
+  const aligned = Number.isFinite(tokens) && tokens > 0 ? Math.floor(tokens / CONTEXT_STEP) * CONTEXT_STEP : 8192;
+  return Math.max(MIN_CONTEXT, Math.min(limit, aligned));
+}
+module.exports = { RELEASE, MODELS, MIN_CONTEXT, runtimeFor, modelFor, contextFor, contextLimits };
