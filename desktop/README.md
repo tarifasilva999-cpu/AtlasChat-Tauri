@@ -12,11 +12,11 @@ The installer downloads the latest release's CLI package, adds its user-level `b
 
 ```powershell
 atlas
-atlas --model code
+atlas --model chord
 atlas --help
 ```
 
-The CLI opens as a compact interactive local chat. It shows the current terminal folder for orientation; it does not read or edit files there. The default model is Atlas 7.5 Mini. The first use asks before downloading model files and the local runner. `--yes` skips that prompt. Replies stream as they are generated. `/model` lists choices, `/model atlas` or `/model code` switches models, `/clear` resets the current conversation, and `/exit` closes Atlas. Conversation history stays in memory for the session.
+The CLI opens as a compact interactive local chat. It shows the current terminal folder for orientation; it does not read or edit files there. The default model is Echo 3. The first use asks before downloading model files and the local runner. `--yes` skips that prompt. Replies stream as they are generated. `/model` lists choices, `/model chord` or `/model echo` switches models, `/clear` resets the current conversation, and `/exit` closes Atlas. Conversation history stays in memory for the session.
 
 The CLI uses the Tauri profile's `native-ai` cache and data directory. Set `ATLAS_USER_DATA_DIR` to choose a different data directory explicitly.
 
@@ -24,8 +24,8 @@ For development from this source folder:
 
 ```sh
 npm run chat
-npm run chat -- --model firefly
-npm run chat -- --model apex --yes
+npm run chat -- --model echo
+npm run chat -- --model chord --yes
 ```
 
 The release workflow attaches a self-contained `atlas-cli-win-x64.zip` with Node.js, the local inference modules, and required runtime dependency. The installer stores versioned files under `%LOCALAPPDATA%\AtlasChatCLI`.
