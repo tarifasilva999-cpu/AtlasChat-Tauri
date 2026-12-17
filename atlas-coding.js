@@ -1485,7 +1485,7 @@
       container.replaceChildren(node('p', message.content));
       const artifact = message.codingArtifact;
       if (!artifact) return;
-      const card = node('div', undefined, 'file-card');
+      const card = node('div', undefined, 'file-card coding-file-card');
       const icon = node('span', undefined, 'file-card-icon');
       icon.setAttribute('aria-hidden', 'true');
       icon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7"/></svg>';
@@ -1510,9 +1510,10 @@
       };
       const preview = bridge && window.AtlasInlineUI?.htmlPreviewButton(artifact.filename, () =>
         bridge.projectCommand({id:artifact.id,name:'READ_HTML_CODING_ARTIFACT',args:{filename:artifact.filename}}));
-      card.append(icon, details);
-      if(preview)card.append(preview);
-      card.append(download);
+      const actions = node('div', undefined, 'coding-file-actions');
+      if(preview)actions.append(preview);
+      actions.append(download);
+      card.append(icon, details, actions);
       container.append(card);
       return;
     }

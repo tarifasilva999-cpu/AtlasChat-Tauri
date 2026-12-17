@@ -129,14 +129,6 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </button>
         <button type="button" class="effort-picker-trigger" id="effortPickerTrigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="effortPicker"><span class="effort-picker-label">Effort</span><span id="effortPickerCurrent">Medium</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
-        <div class="image-format-controls" id="imageFormatControls" hidden>
-          <select id="imageAspectRatio" aria-label="Image aspect ratio" title="Image aspect ratio">
-            <option value="1:1">1:1</option><option value="4:3">4:3</option><option value="3:2">3:2</option><option value="16:9">16:9</option><option value="3:4">3:4</option><option value="2:3">2:3</option><option value="9:16">9:16</option>
-          </select>
-          <select id="imageResolution" aria-label="Image output resolution" title="1080p targets a 1920-pixel long edge; 4K targets 3840. Larger images take longer and use more GPU memory.">
-            <option value="1k">1K</option><option value="1080p">1080p</option><option value="4k">4K</option>
-          </select>
-        </div>
         <section class="effort-picker" id="effortPicker" role="listbox" aria-label="Effort" hidden>
           <button type="button" class="effort-option" data-effort="low" role="option" aria-selected="false"><span>Low</span><svg class="effort-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></button>
           <button type="button" class="effort-option" data-effort="medium" role="option" aria-selected="true"><span>Medium</span><small>Recommended</small><svg class="effort-option-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg></button>
@@ -174,11 +166,23 @@
         </section>
       </div>
       <div class="attachment-tray" id="attachmentTray" aria-live="polite" hidden></div>
+        <div class="image-format-controls" id="imageFormatControls" hidden>
+          <select id="imageAspectRatio" aria-label="Image aspect ratio" title="Image aspect ratio">
+            <option value="1:1">1:1</option><option value="4:3">4:3</option><option value="3:2">3:2</option><option value="16:9">16:9</option><option value="3:4">3:4</option><option value="2:3">2:3</option><option value="9:16">9:16</option>
+          </select>
+          <select id="imageResolution" aria-label="Image output resolution" title="1080p targets a 1920-pixel long edge; 4K targets 3840. Larger images take longer and use more GPU memory.">
+            <option value="1k">1K</option><option value="1080p">1080p</option><option value="4k">4K</option>
+          </select>
+        </div>
       <button class="edit-cancel" id="editCancel" aria-label="Cancel editing" title="Cancel edit">
           <svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg>
         </button>
-        <textarea id="input" rows="1" aria-label="Message Atlas" placeholder="Imagine anything" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mentionMenu"></textarea>
+        <textarea id="input" rows="1" aria-label="Message Atlas" placeholder="Message Atlas…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mentionMenu"></textarea>
       <div class="composer-controls">
+      <button class="composer-tools" id="composerTools" type="button" aria-label="Choose a tool" aria-expanded="false" aria-controls="mentionMenu" title="Choose a tool">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14M9 5v4m6 1v4m-5 1v4"/></svg>
+        <span>Tools</span>
+      </button>
       <button class="composer-attach" id="attachmentAdd" type="button" aria-label="Attach files" title="Attach files">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6m-3-3h6"/></svg><span class="attach-label">Attach</span>
       </button>
@@ -3061,7 +3065,7 @@
     state.editingMessageId=null;
     clearAttachmentDraft();
     input.value="";
-    input.placeholder="Imagine anything";
+    input.placeholder="Message Atlas…";
     composer.classList.remove("editing");
     composer.classList.remove("expanded");
     resizeInput();
@@ -4532,7 +4536,7 @@ Local date/time: ${current}.${global}${local}`
       state.editingMessageId=null;
       input.value="";
       saveMobileDraft();
-      input.placeholder="Imagine anything";
+      input.placeholder="Message Atlas…";
       composer.classList.remove("editing");
       composer.classList.remove("expanded");
       clearAttachmentDraft();
@@ -4940,7 +4944,7 @@ Local date/time: ${current}.${global}${local}`
     renderHistory();
   });
 
-  const mentionMenu=$("#mentionMenu");
+  const mentionMenu=$("#mentionMenu"),composerTools=$("#composerTools");
   let currentMention=null,activeMentionIndex=0,mentionRenderRequest=0;
   let mentionProjects=[],mentionProjectsUpdated=0,mentionProjectsLoading=null;
   const selectedMentionActions=new Map();
@@ -4954,6 +4958,7 @@ Local date/time: ${current}.${global}${local}`
   function closeMentionMenu(){
     mentionMenu.hidden=true;currentMention=null;
     input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");
+    composerTools.setAttribute("aria-expanded","false");
   }
   async function loadMentionProjects(){
     if(!window.atlasDesktop||!window.AtlasCoding?.listProjects)return [];
@@ -5001,10 +5006,11 @@ Local date/time: ${current}.${global}${local}`
     });
     activeMentionIndex=0;setMentionActive(0);
   }
-  function updateMentionMenu(){
-    const match=mentionAtCaret();
+  function updateMentionMenu(match=mentionAtCaret()){
+    if(!match||typeof match.start!=="number")match=mentionAtCaret();
     if(!match){closeMentionMenu();return;}
     currentMention=match;mentionMenu.hidden=false;input.setAttribute("aria-expanded","true");
+    composerTools.setAttribute("aria-expanded","true");
     void renderMentionOptions(match.query);
   }
   function selectMention(item){
@@ -5021,10 +5027,18 @@ Local date/time: ${current}.${global}${local}`
       if(!window.AtlasCoding?.attachChatToProject?.(item.project.id))return;
       token=item.token;selectedMentionActions.set(chatId,{id:item.id,token});
     }
-    input.setRangeText(token?token+" ":"",range.start,range.end,"end");
+    input.setRangeText(token?(range.prefix||"")+token+" ":"",range.start,range.end,"end");
     closeMentionMenu();input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();
   }
-  input.addEventListener("input",updateMentionMenu);
+  composerTools.onpointerdown=event=>event.preventDefault();
+  composerTools.onclick=()=>{
+    if(!mentionMenu.hidden){closeMentionMenu();input.focus();return;}
+    input.focus();
+    const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;
+    const prefix=start>0&&!/\s/.test(input.value[start-1])?" ":"";
+    updateMentionMenu(mentionAtCaret()||{start,end,query:"",prefix});
+  };
+  input.addEventListener("input",()=>updateMentionMenu());
   input.addEventListener("blur",event=>{if(!mentionMenu.contains(event.relatedTarget))closeMentionMenu();});
   input.addEventListener("keydown",event=>{
     if(mentionMenu.hidden)return;
@@ -5038,7 +5052,7 @@ Local date/time: ${current}.${global}${local}`
     }
   },true);
   document.addEventListener("pointerdown",event=>{
-    if(!event.target.closest("#mentionMenu")&&event.target!==input)closeMentionMenu();
+    if(!event.target.closest("#mentionMenu, #composerTools")&&event.target!==input)closeMentionMenu();
   });
 
   $("#railToggle").onclick=(event)=>{
@@ -5456,7 +5470,7 @@ Local date/time: ${current}.${global}${local}`
       button.hidden=((mobile||limitedPC)&&largeChoice)||(Boolean(backgroundChoice)&&!allowedWhileBackground.has(choice));
       button.disabled=Boolean((state.generating&&state.pendingChatId===state.activeChatId)||(secondaryJob?.chatId===state.activeChatId));
     });
-    input.placeholder="Imagine anything";
+    input.placeholder="Message Atlas…";
     document.querySelectorAll("[data-model-choice]").forEach(button=>{
       const selected=button.dataset.modelChoice===state.modelChoice;
       button.setAttribute("aria-pressed",String(selected));button.classList.toggle("selected",selected);

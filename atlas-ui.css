@@ -1364,3 +1364,181 @@ html[data-theme="light"] :is(#settingsModal,#memoryModal,#infoModal,#installModa
 .atlas-html-preview>iframe{grid-row:3}
 .file-card:has(.atlas-file-preview-button){flex-wrap:wrap}
 @media(hover:none){.atlas-ui-shell>.atlas-resize-handle{opacity:1}}
+
+
+/* The chat workspace keeps tool controls and generated files close to the conversation. */
+.composer-dock {
+  padding: 10px 12px 8px;
+  min-height: 0;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--surface) 86%, var(--bg));
+}
+.composer-dock:focus-within {
+  border-color: color-mix(in srgb, var(--muted) 58%, var(--line-2));
+  box-shadow: none;
+}
+.composer-dock > .composer {
+  grid-template-rows: minmax(42px, auto) auto;
+  min-height: 0;
+  padding: 0;
+  gap: 7px 8px;
+}
+.composer-dock > .composer textarea {
+  min-height: 42px;
+  padding: 4px 3px 1px;
+  font-family: var(--font-chat);
+}
+.composer-dock > .composer .model-picker-anchor {
+  justify-content: flex-start;
+  align-self: stretch;
+  gap: 4px;
+}
+.composer-dock .composer-controls {
+  gap: 3px;
+}
+.composer-dock :is(.model-picker-trigger, .effort-picker-trigger) {
+  min-height: 32px;
+  padding-inline: 8px !important;
+  border: 1px solid transparent !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+}
+.composer-dock .model-picker-trigger-copy strong {
+  font-size: 13px !important;
+  font-weight: 550 !important;
+}
+.composer-dock .effort-picker-trigger {
+  font-size: 12px;
+}
+.composer-dock :is(.composer-tools, .composer-attach) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.composer-dock .composer-tools svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.composer-dock :is(.composer-tools, .composer-attach):hover:not(:disabled),
+.composer-dock .composer-tools[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+.composer-dock :is(button, select):focus-visible {
+  outline: 2px solid var(--muted);
+  outline-offset: 2px;
+}
+.composer-dock .send,
+.composer-dock .send:hover:not(:disabled) {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: none;
+}
+.composer-dock .model-picker,
+.composer-dock .effort-picker {
+  right: auto !important;
+  left: 0 !important;
+}
+
+.composer-dock > .composer:has(.attachment-tray:not([hidden])) {
+  grid-template-rows: minmax(42px, auto) auto auto;
+}
+.composer-dock > .composer:has(.image-format-controls:not([hidden])) {
+  grid-template-areas: "input input" "formats formats" "models controls";
+  grid-template-rows: minmax(42px, auto) auto auto;
+}
+.composer-dock > .composer:has(.attachment-tray:not([hidden])):has(.image-format-controls:not([hidden])) {
+  grid-template-areas: "input input" "files files" "formats formats" "models controls";
+  grid-template-rows: minmax(42px, auto) auto auto auto;
+}
+.composer-dock .image-format-controls {
+  grid-area: formats;
+  margin: 0;
+  padding: 2px 3px;
+}
+.composer-dock .image-format-controls select {
+  border-radius: 6px;
+}
+
+.message.assistant .thinking-status {
+  font-size: 12px;
+}
+.code-block {
+  border-radius: 8px;
+}
+.code-head {
+  background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+}
+.code-lang,
+.coding-file-card .file-card-name {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.coding-file-card {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 9px;
+  padding: 9px 10px;
+  margin-block: 12px;
+  border-radius: 8px;
+}
+.coding-file-card .file-card-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+}
+.coding-file-card .file-card-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.coding-file-card .file-card-meta {
+  font-size: 11px;
+}
+.coding-file-actions {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.coding-file-actions .file-download {
+  min-height: 32px;
+  border-radius: 6px;
+}
+@media (max-width: 520px) {
+  .composer-dock :is(.composer-tools, .composer-attach) span {
+    display: none;
+  }
+  .composer-dock :is(.composer-tools, .composer-attach),
+  .composer-dock .send,
+  .composer-dock .send:hover:not(:disabled) {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .coding-file-card {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+  .coding-file-actions {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+  .coding-file-actions .file-download {
+    min-height: 38px;
+  }
+}
