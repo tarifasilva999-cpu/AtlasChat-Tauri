@@ -11,10 +11,15 @@
   };
   const listeners = new Set();
   const connected = window.__TAURI__.event.listen('atlas-inference',event=>{for(const listener of listeners)listener(event.payload)});
-  const names = ['info','create','createScratch','inferenceInfo','inferenceLoad','inferenceContext','inferenceComplete','inferenceCancel','inferenceUnload','imagePrepare','imageGenerate','imageCancel','read','source','save','event','model','check','cancel','finish','exportProject','preview','exportBackup','importBackup','research','windowAction','projects','deleteProject','projectCommand','importProject'];
+  const names = ['inferenceInfo','inferenceLoad','inferenceContext','inferenceComplete','inferenceCancel','inferenceUnload','imagePrepare','imageGenerate','imageCancel','exportBackup','importBackup','research','windowAction'];
   const bridge = Object.fromEntries(names.map(name=>[name,async value=>{if(name==='inferenceLoad'&&window.__atlasValidationMode&&!window.__atlasValidation?.ownsInference)return new Promise(()=>{});await connected;return call(name,value)}]));
   bridge.onInference = listener => { if(typeof listener!=='function')throw new TypeError('Expected an inference listener');listeners.add(listener);return()=>listeners.delete(listener); };
   Object.defineProperty(window,'atlasDesktop',{value:Object.freeze(bridge),writable:false,configurable:false});
+  // The undecorated desktop window needs its controls before migration or model setup.
+  document.documentElement.classList.add('desktop-app');
+  for (const button of document.querySelectorAll('[data-window-action]')) {
+    button.onclick = () => call('windowAction', button.dataset.windowAction).catch(console.error);
+  }
   window.atlasPoemCacheOptions = async module => {
     const saved=await call('poemCacheInfo'),keys=new Set(saved.keys),fallback=module.createCache({dir:'flux-klein-v1'});
     const address=url=>{const key=module.cacheKey(url);return keys.has(key)?saved.base+encodeURIComponent(key):null};

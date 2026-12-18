@@ -86,10 +86,15 @@ function fakeRunner(fetchImpl, events = []) {
   runner.ready = { key: 'apex-ultra:8192' };
   return runner;
 }
+// Like fetch, reject immediately if cancellation happened during async prompt preparation.
+function stalledFetch(_url, { signal }) {
+  signal.throwIfAborted();
+  return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+}
 test('a stalled first token times out in the supervisor and kills the native process', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const events = [];
-  const runner = fakeRunner(async (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })), events);
+  const runner = fakeRunner(stalledFetch, events);
   const pending = runner.complete({ id: 'reply:test', messages: [{ role: 'user', content: 'Make a plan.' }], kind: 'plan' });
   const rejected = assert.rejects(pending, error => error.code === 'TIMEOUT');
   t.mock.timers.tick(120000);
@@ -98,7 +103,7 @@ test('a stalled first token times out in the supervisor and kills the native pro
   assert.ok(events.some(event => event.type === 'runtime-reset'));
 });
 test('Stop interrupts an in-flight request, while a stale request cannot stop a new one', async () => {
-  const runner = fakeRunner(async (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })));
+  const runner = fakeRunner(stalledFetch);
   const pending = runner.complete({ id: 'reply:current', messages: [{ role: 'user', content: 'Hello' }] });
   runner.cancel({ id: 'reply:old' }); assert.ok(runner.server);
   runner.cancel({ id: 'reply:current' });
@@ -251,4 +256,58 @@ test('tar extraction supports native Unix binaries and rejects links outside the
   assert.equal(await unpackRuntime(archive, path.join(directory, 'valid')), path.join(directory, 'valid', 'bin', 'llama-server'));
   await fs.writeFile(archive, zlib.gzipSync(Buffer.concat([entry('bin/llama-server', 'fixture'), entry('bin/unsafe.so', '', '2', '../../escape'), Buffer.alloc(1024)])));
   await assert.rejects(unpackRuntime(archive, path.join(directory, 'invalid')), /escaped/);
+});
+
+test('interactive replies can use space beyond the effort reserve and fixed callers retain their cap', async () => {
+  const requests = [];
+  const runner = fakeRunner(async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    return new Response('data: {"choices":[{"delta":{"content":"Ready"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+  }, []);
+  runner.server.contextWindow = 16384;
+  runner.runnerJson = async (_, route) => route === '/apply-template' ? { prompt: 'formatted' } : { tokens: Array(1024) };
+  for (const useContextRoom of [true, false]) {
+    await runner.complete({ id: 'reply:window', kind: 'code', max_tokens: 2840, useContextRoom,
+      messages: [{ role: 'system', content: 'Instructions' }, { role: 'user', content: 'Write HTML' }] });
+  }
+  assert.deepEqual(requests.map(r => r.max_tokens), [15352, 2840]);
+  assert.equal(requests[0].reasoning_budget_tokens, requests[1].reasoning_budget_tokens);
+});
+
+test('native code spans multiple windows once and stops if the runner repeats itself', async () => {
+  const events = [], requests = [];
+  const start = '```html\n<html>' + 'x'.repeat(2400);
+  const parts = [start, '<body>', '</body></html>\n```', start, start];
+  const window = { atlasDesktop: {
+    onInference: () => () => {},
+    inferenceLoad: async () => ({ label: 'Atlas', lease: 'lease', contextWindow: 8192 }),
+    inferenceComplete: async request => {
+      requests.push(request);
+      return { ok: true, text: parts.shift(), finishReason: requests.length === 3 ? 'stop' : 'length',
+        diagnostics: { promptTokens: 100, completionTokens: 25 } };
+    }, inferenceUnload: async () => {}, inferenceCancel: async () => {}
+  } };
+  vm.runInNewContext(await fs.readFile(path.join(__dirname, '..', 'atlas-native.js'), 'utf8'), { window, crypto, queueMicrotask });
+  class Base { constructor() { this.generationEpoch = 1; } }
+  const adapter = window.createAtlasNativeAdapter(Base, { state: { contextPreferences: {}, effort: 'medium' },
+    contextWindowForChoice: () => 8192, isPlanCandidate: () => false, isCodeRequest: () => true, choice: 'apex-ultra' });
+  adapter.onmessage = ({ data }) => events.push(data);
+  await adapter._load();
+  for (const id of ['reply:long', 'reply:repeat']) await adapter._generate({ id, mode: 'code',
+    messages: [{ role: 'system', content: 'Instructions' }, { role: 'user', content: 'Build a page' }] });
+  assert.equal(requests.length, 5);
+  assert.ok(requests.every(r => r.useContextRoom));
+  assert.equal(requests[1].continuation, true);
+  assert.equal(requests[1].messages.at(-2).content, 'Build a page');
+  assert.ok(requests[1].messages.at(-1).content.length < 1600);
+  const done = events.filter(e => e.type === 'done');
+  assert.equal(done[0].text, start + '<body></body></html>\n```');
+  assert.equal(done[0].partialReply, '');
+  assert.equal(done[0].usage.input, 300);
+  assert.equal(done[0].usage.output, 75);
+  assert.equal(done[0].usage.code, true);
+  assert.equal(done[1].usage.input, 200);
+  assert.equal(done[1].text, start);
+  assert.equal(done[1].partialReply, 'limit');
+  await adapter._dispose();
 });

@@ -6,9 +6,10 @@ use backend::Backend;
 use serde_json::{json, Value};
 use std::{path::PathBuf, sync::Arc};
 use tauri::{Manager, WebviewWindow, WebviewWindowBuilder, WebviewUrl};
+#[cfg(debug_assertions)]
 use base64::Engine;
 
-const OPERATIONS: &[&str] = &["info","create","createScratch","inferenceInfo","inferenceLoad","inferenceContext","inferenceComplete","inferenceCancel","inferenceUnload","imagePrepare","imageGenerate","imageCancel","read","source","save","event","model","check","cancel","finish","exportProject","preview","exportBackup","importBackup","research","projects","deleteProject","projectCommand","importProject"];
+const OPERATIONS: &[&str] = &["inferenceInfo","inferenceLoad","inferenceContext","inferenceComplete","inferenceCancel","inferenceUnload","imagePrepare","imageGenerate","imageCancel","exportBackup","importBackup","research"];
 fn trusted(window: &WebviewWindow) -> Result<(),String> {
     let url = window.url().map_err(|e|e.to_string())?;
     if window.label() != "main" || !matches!(url.path(),"/Atlas-CHAT.html"|"/index.html") ||
@@ -42,26 +43,6 @@ fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_single_instance::init(|app,_,_| { if let Some(window)=app.get_webview_window("main") { let _=window.show();let _=window.set_focus(); } }))
-        .register_asynchronous_uri_scheme_protocol("atlas-preview", |context, request, responder| {
-            let app=context.app_handle().clone();
-            tauri::async_runtime::spawn(async move {
-                let uri = request.uri().to_string();
-                let result = async {
-                    let url=url::Url::parse(&uri).map_err(|e|e.to_string())?;
-                    let id=url.host_str().ok_or("Invalid preview address")?;
-                    let file=url.path().trim_start_matches('/');
-                    if id.len()!=36 || !id.bytes().all(|b|b.is_ascii_hexdigit()||b==b'-') { return Err("Invalid project".into()); }
-                    let backend=app.state::<Arc<Backend>>(); backend.call("_previewAsset",json!(format!("atlas-preview://{id}/{file}"))).await
-                }.await;
-                let mut response=tauri::http::Response::builder();
-                let body=match result {
-                    Ok(value) => { response=response.status(value["status"].as_u64().unwrap_or(404) as u16);
-                        if let Some(headers)=value["headers"].as_object() { for (name,value) in headers { if let Some(value)=value.as_str() { response=response.header(name,value); } } }
-                        base64::engine::general_purpose::STANDARD.decode(value["body"].as_str().unwrap_or("")).unwrap_or_default() }
-                    Err(_) => {response=response.status(404); b"Preview unavailable".to_vec()}
-                }; responder.respond(response.body(body).unwrap());
-            });
-        })
         .invoke_handler(tauri::generate_handler![atlas_call])
         .setup(|app| {
             let data=data_dir_override(app.path().app_data_dir()?); std::fs::create_dir_all(&data)?;

@@ -12,5 +12,5 @@ test('legacy model reuse validates bytes and never repairs or writes the legacy 
 test('Tauri frontend assets retain styling and exclude legacy native entry points',async()=>{
  const root=path.resolve(__dirname,'..'),original=await fs.readFile(path.join(root,'atlas-ui.css'),'utf8'),staged=await fs.readFile(path.join(root,'frontend-dist/atlas-ui.css'),'utf8');assert.equal(staged,original);
  const capability=JSON.parse(await fs.readFile(path.join(root,'src-tauri/capabilities/main.json')));assert.deepEqual(capability.windows,['main']);assert.ok(!capability.permissions.some(x=>/fs:|shell:|http:/.test(x)));
- for(const name of ['Atlas-CHAT.html','index.html']){const html=await fs.readFile(path.join(root,'frontend-dist',name),'utf8');assert.ok(html.indexOf('tauri-bridge.js')<html.indexOf('atlas-coding.js'));assert.ok(html.indexOf('await window.atlasMigrationReady')<html.indexOf('const CHAT_STORE_KEY'));}
+ for(const name of ['Atlas-CHAT.html','index.html']){const html=await fs.readFile(path.join(root,'frontend-dist',name),'utf8');assert.ok(html.indexOf('tauri-bridge.js')<html.indexOf('atlas-native.js'));assert.ok(!html.includes('atlas-coding.js'));assert.ok(html.indexOf('await window.atlasMigrationReady')<html.indexOf('const CHAT_STORE_KEY'));}
 });

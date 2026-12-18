@@ -1,15 +1,20 @@
-const CACHE = "atlas-chat-native-desktop-v25";
+const CACHE = "atlas-chat-native-desktop-v33";
 const SHELL = [
   "./",
   "./index.html",
   "./Atlas-CHAT.html",
   "./atlas-ui.css",
+  "./atlas-account.css",
+  "./atlas-account.js",
+  "./atlas-usage.js",
+  "./atlas-activity.js",
+  "./atlas-rain.js",
   "./atlas-updates.js",
   "./atlas-inline-ui.js",
   "./atlas-native.js",
-  "./atlas-coding.js",
   "./atlas-web-search.js",
   "./atlas-poem3.js",
+  "./atlas-image-tool.js",
   "./atlas-files.js",
   "./fonts/AtlasText-Regular.ttf",
   "./fonts/AtlasSans-Regular.ttf",

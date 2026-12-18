@@ -55,8 +55,8 @@
     return plan;
   }
   const designGuidance="VISUAL DESIGN: Follow the user's art direction or existing design system. Otherwise choose typography for the subject, use a consistent spacing scale, group related controls, align labels and values, and use neutral surfaces with one purposeful accent. Avoid default Inter typography, purple-to-cyan gradients, neon glows, repeated cards, and pill buttons. Give buttons clear action labels and lightly rounded corners. Use color to convey meaning and pair it with readable labels.";
-  const instructions=`\n\nINLINE VISUALS: Use atlas-ui for a chart, graph, infographic, diagram, or interactive illustration that helps explain this reply. Place it between relevant paragraphs. A requested game, website, app, downloadable document, or archive is a standalone deliverable. Use the applicable code, file, or project workflow for it. A request to see source code gets a language-labeled code block.
-Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put the opening and closing triple backticks on their own lines. Inside, put a <style> block and semantic HTML, with SVG or canvas where useful. On the outer visual element, optionally set data-atlas-width and data-atlas-height to pixel numbers. Omit height to fit the contents. Set data-atlas-resizable="true" only when user resizing is useful. Atlas limits width to the available chat space. Add a plain inline <script> after the markup only for real interactions. Use native buttons and labeled inputs. Wire each control to visible panels, values, or graphics with addEventListener. Include a useful initial view and keep it usable on narrow screens and with a keyboard. Use Atlas theme variables such as --sans, --surface, --text, and --line. Keep visuals self-contained, with no libraries, external assets, network calls, or invented live data. Label chart axes, units, and legends where needed. ${designGuidance}`;
+  const instructions=`\n\nINLINE VISUALS: Use atlas-ui for a chart, graph, infographic, diagram, or interactive illustration that helps explain this reply. Place it between relevant paragraphs. A requested game, website, app, downloadable document, or archive is a standalone deliverable. Return those deliverables as a named file when the format is supported. A request to see source code gets a language-labeled code block.
+Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put the opening and closing triple backticks on their own lines. Inside, put a <style> block and semantic HTML, with SVG or canvas where useful. On the outer visual element, optionally set data-atlas-width and data-atlas-height to pixel numbers. Leave height automatic for charts, rows, and other content that should fit all items. A requested height is a minimum. Put all content in normal flow and avoid internal scroll areas or fixed-height wrappers unless scrolling is essential to the tool. Set data-atlas-resizable="true" only when user resizing is useful. Atlas limits width to the available chat space. Add a plain inline <script> after the markup only for real interactions. Use native buttons and labeled inputs. Wire each control to visible panels, values, or graphics with addEventListener. Include a useful initial view and keep it usable on narrow screens and with a keyboard. Use Atlas theme variables such as --sans, --surface, --text, and --line. Keep visuals self-contained, with no libraries, external assets, network calls, or invented live data. Label chart axes, units, and legends where needed. ${designGuidance}`;
   function wantsStandalone(text){
     return /\b(?:build|create|make|develop|implement|generate|write|code)\s+(?:(?:me|us)\s+)?(?:(?:a|an|the)\s+)?(?:(?!(?:chart|graph|diagram|infographic|visual|planner|for|of|about|to)\b)[\w-]+\s+){0,3}(?:game|website|webpage|web page|landing page|web app|application|app)\b/i.test(text);
   }
@@ -161,6 +161,7 @@ Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put 
     #atlas-inline-root{display:flow-root;max-width:100%;overflow-wrap:anywhere}
     #atlas-inline-root>*,img,svg,canvas,table{max-width:100%}
     img{height:auto}
+    html[data-motion=linear] *,html[data-motion=linear] *:before,html[data-motion=linear] *:after{animation-timing-function:linear!important;transition-timing-function:linear!important}
     h1,h2,h3,h4,h5,h6{line-height:1.25}
     p{margin:0 0 12px}
     ul,ol{padding-left:20px}li{margin:4px 0}
@@ -187,12 +188,14 @@ Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put 
     });
     let lastHeight=0;
     function measure(){
-      const height=Math.ceil(root.getBoundingClientRect().height);
+      const height=Math.ceil(Math.max(root.getBoundingClientRect().height, root.scrollHeight));
       if(height===lastHeight)return;
       lastHeight=height;
       parent.postMessage({atlasInline:id,height},"*");
     }
     new ResizeObserver(measure).observe(root);
+    new MutationObserver(measure).observe(root,{childList:true,subtree:true,attributes:true});
+    document.fonts?.ready.then(measure);
     addEventListener("load",measure,{once:true});
     root.addEventListener("change",()=>{
       const checked=[...root.querySelectorAll('input[type="checkbox"],input[type="radio"]')].map(input=>input.checked);
@@ -202,6 +205,7 @@ Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put 
       if(event.source!==parent||event.data?.atlasInline!==id)return;
       for(const [key,value] of Object.entries(event.data.theme))document.documentElement.style.setProperty(key,value);
       document.documentElement.dataset.reduceMotion=String(event.data.reduceMotion);
+      document.documentElement.dataset.motion=event.data.motion;
     });
     for(const source of scripts){
       if(failed)break;
@@ -214,8 +218,9 @@ Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put 
   function documentFor(record){
     const colors=Object.entries(theme()).map(([key,value])=>`${key}:${value}`).join(";");
     const scripts=JSON.stringify(record.scripts).replace(/</g,"\\u003c");
+    const motion=document.documentElement.dataset.motion==="linear"?"linear":"bouncy";
     const bootstrap=`(${runVisual})(${JSON.stringify(record.id)},${scripts})`;
-    return `<!doctype html><html data-reduce-motion="${document.documentElement.dataset.reduceMotion==="true"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; script-src-attr 'none'; img-src data:; base-uri 'none'; form-action 'none'"><style>:root{${colors}}${baseCSS}</style></head><body><div id="atlas-inline-root">${record.markup}</div><script>${bootstrap}</script></body></html>`;
+    return `<!doctype html><html data-motion="${motion}" data-reduce-motion="${document.documentElement.dataset.reduceMotion==="true"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; script-src-attr 'none'; img-src data:; base-uri 'none'; form-action 'none'"><style>:root{${colors}}${baseCSS}</style></head><body><div id="atlas-inline-root">${record.markup}</div><script>${bootstrap}</script></body></html>`;
   }
   function render(wrapper,source,options={}){
     const {markup,scripts,layout}=sanitize(source,options.interactive===true);
@@ -225,7 +230,7 @@ Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put 
     shell.className=`atlas-ui-shell atlas-ui-shell--${options.size==="wide"?"wide":"compact"}`;
     const width=preferredSize(layout?.atlasWidth,180,1200),height=preferredSize(layout?.atlasHeight,120,4096);
     const resizable=layout?.atlasResizable==="true";
-    const record={id:uid(),markup,scripts,checked:[],fixedHeight:Boolean(height)};
+    const record={id:uid(),markup,scripts,checked:[],minimumHeight:height||0,userSize:false};
     if(width||resizable)shell.classList.add("atlas-ui-shell--custom");
     if(width)shell.style.width=`${width}px`;
     if(height)frame.style.height=`${height}px`;
@@ -234,7 +239,7 @@ Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put 
     shell.appendChild(frame);
     if(resizable)addResizeHandle(shell,frame,()=>shell.parentElement.clientWidth,()=>4096,
       (width,height)=>{
-        record.fixedHeight=true;
+        record.userSize=true;
         shell.style.width=`${width}px`;
         frame.style.height=`${height}px`;
         document.dispatchEvent(new CustomEvent("atlas-inline-ui-resize"));
@@ -387,8 +392,8 @@ Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put 
     for(const frame of document.querySelectorAll(".atlas-ui-frame")){
       const record=records.get(frame);
       if(event.source!==frame.contentWindow||event.data.atlasInline!==record?.id)continue;
-      if(!record.fixedHeight&&Number.isFinite(event.data.height)){
-        const height=`${Math.max(1,Math.min(4096,Math.ceil(event.data.height)))}px`;
+      if(!record.userSize&&Number.isFinite(event.data.height)){
+        const height=`${Math.max(1,record.minimumHeight,Math.min(4096,Math.ceil(event.data.height)))}px`;
         if(frame.style.height!==height){
           frame.style.height=height;
           document.dispatchEvent(new CustomEvent("atlas-inline-ui-resize"));
@@ -400,11 +405,12 @@ Use one atlas-ui fenced block (atlas-ui-wide for a genuinely wider visual). Put 
   });
   new MutationObserver(()=>{
     const values=theme(),reduceMotion=document.documentElement.dataset.reduceMotion==="true";
+    const motion=document.documentElement.dataset.motion==="linear"?"linear":"bouncy";
     for(const frame of document.querySelectorAll(".atlas-ui-frame")){
       const record=records.get(frame);
-      if(record)frame.contentWindow?.postMessage({atlasInline:record.id,theme:values,reduceMotion},"*");
+      if(record)frame.contentWindow?.postMessage({atlasInline:record.id,theme:values,reduceMotion,motion},"*");
     }
-  }).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","data-reduce-motion"]});
+  }).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","data-reduce-motion","data-motion"]});
   function plainText(node){
     if(node.nodeType===3)return node.textContent;
     const tag=node.localName||"";

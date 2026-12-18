@@ -36,9 +36,8 @@ impl Backend {
                     } } }
                     Some("inference") => { let _ = app.emit_to("main", "atlas-inference", &value["value"]); }
                     Some("native") => {
-                        let handle = app.clone();
                         tauri::async_runtime::spawn(async move {
-                            let result = crate::native::dispatch(&handle, &backend, &value).await;
+                            let result = crate::native::dispatch(&value).await;
                             let reply = match result { Ok(result) => json!({"type":"nativeResult","id":value["id"],"value":result}), Err(error) => json!({"type":"nativeResult","id":value["id"],"error":error}) };
                             let _ = backend.send(&reply);
                         });

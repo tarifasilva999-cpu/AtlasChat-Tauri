@@ -370,14 +370,18 @@
     await saveImage(String(id || ""), blob);
   }
 
-  function createGenerationOverlay(host, { signal, artwork = "" } = {}) {
+  function createGenerationOverlay(host, { signal, format } = {}) {
     const frame = document.createElement("div");
     frame.className = "poem3-generation is-generating";
-    frame.setAttribute("aria-busy", "true");
+    const plate = document.createElement("div");
+    plate.className = "poem3-generation-plate";
+    if (format?.width > 0 && format?.height > 0) {
+      frame.style.setProperty("--image-ratio", String(format.width / format.height));
+    }
     const image = document.createElement("img");
     image.className = "poem3-generation-artwork";
     image.alt = "";
-    if (artwork) image.src = artwork;
+    plate.append(image);
     const veil = document.createElement("div");
     veil.className = "poem3-generation-veil";
     const field = document.createElement("canvas");
@@ -387,7 +391,12 @@
     copy.className = "poem3-generation-copy";
     const kicker = document.createElement("span");
     kicker.className = "poem3-generation-kicker";
-    kicker.textContent = "Image 1.1 / Image study";
+    kicker.textContent = "Image 1.1";
+    if (format?.outputWidth > 0 && format?.outputHeight > 0) {
+      const size = document.createElement("span");
+      size.textContent = format.outputWidth + " × " + format.outputHeight;
+      kicker.append(size);
+    }
     const label = document.createElement("span");
     label.className = "poem3-generation-label";
     label.setAttribute("role", "status");
@@ -407,7 +416,7 @@
     line.append(fill);
     copy.append(kicker, label, counter, line, detail);
     veil.append(field, copy);
-    frame.append(image, veil);
+    frame.append(plate, veil);
     host.replaceChildren(frame);
 
     const measure = generationProgress();
@@ -415,69 +424,64 @@
     const reduced = () => motion.matches || document.documentElement.dataset.reduceMotion === "true";
     const context = field.getContext("2d");
     let disposed = false, finishing = false, raf = 0, lastDraw = 0;
-    let width = 1, height = 1, points = [], pulse = null, started = performance.now();
+    let width = 1, height = 1, started = performance.now();
     const waits = new Map();
 
-    function update(event) {
+    function setProgress(info) {
       if (disposed || finishing) return;
-      const info = measure(event);
-      label.textContent = info.label;
+      if (label.textContent !== info.label) label.textContent = info.label;
       counter.textContent = `${info.percent}%`;
       line.setAttribute("aria-valuenow", String(info.percent));
       fill.style.width = `${info.percent}%`;
       // Download bytes are scoped to a model file, never added to image completion.
       detail.textContent = info.detail || "Completed work";
     }
+    function update(event) { setProgress(measure(event)); }
     function draw(now) {
       if (!context || disposed) return;
-      context.clearRect(0, 0, width, height);
-      const still = reduced();
-      const time = still ? 0 : (now - started) / 1000;
-      const sideAge = time % 3.2;
-      const front = -0.12 + sideAge / 1.8 * 1.24;
-      const radius = pulse === null || still ? -1 : (now - pulse) / 850;
-      const maxDistance = Math.hypot(width * .58, height * .5);
-      for (const p of points) {
-        let alpha = .07 + p.energy * .23 * (still ? .5 : Math.pow((Math.sin(time * p.speed + p.phase) + 1) / 2, 2));
-        let size = p.size;
-        if (!still && !finishing && sideAge < 1.8) {
-          const crest = Math.exp(-Math.pow((p.x - front) / .045, 2));
-          alpha += crest * .22;
+      const time = reduced() ? 0 : (now - started) / 1000;
+      const band = Math.min(250, height * .32);
+      const pitch = Math.max(6, width / 300, Math.sqrt(width * band / 9000));
+      const tau = Math.PI * 2;
+      context.clearRect(0, height - band - pitch, width, band + pitch);
+      context.fillStyle = document.documentElement.dataset.theme === "light" ? "#383343" : "#eceaf2";
+      context.globalAlpha = .55;
+      context.beginPath();
+      // Fixed halftone screen. Traveling crests change ink coverage at each dot.
+      for (let x = pitch / 2; x < width; x += pitch) {
+        const phase = x / width * tau;
+        const swell = Math.sin(phase * 1.65 - time * 1.35);
+        const ripple = Math.sin(phase * 3.1 - time * 1.95 + .65);
+        const front = .46 + .19 * swell + .065 * ripple;
+        const back = .61 + .18 * Math.sin(phase * 1.35 + time * .82 + 1.2);
+        for (let depth = pitch / 2; depth < band; depth += pitch) {
+          const v = depth / band;
+          const body = Math.max(0, Math.min(1, (front - v) / .38 + .5));
+          const ridge = Math.max(0, 1 - Math.abs(v - front) / .17);
+          const echo = Math.max(0, 1 - Math.abs(v - back) / .21);
+          const radius = pitch * (.31 * body + .24 * ridge * ridge + .15 * echo * echo);
+          if (radius < .32) continue;
+          const y = height - depth;
+          context.moveTo(x + radius, y);
+          context.arc(x, y, radius, 0, tau);
         }
-        if (radius >= 0) {
-          const distance = Math.hypot((p.x - .58) * width, (p.y - .5) * height) / maxDistance;
-          const ring = Math.exp(-Math.pow((distance - radius) / .055, 2));
-          alpha = alpha * (radius > distance ? .35 : 1) + ring * .48;
-          size *= 1 + ring * .35;
-        }
-        const driftX = still ? 0 : Math.sin(time * .28 + p.phase) * 1.5;
-        const driftY = still ? 0 : Math.cos(time * .22 + p.phase) * 1.1;
-        context.fillStyle = `rgba(${p.cool ? "183,207,238" : "230,226,218"},${Math.min(.72, alpha)})`;
-        context.fillRect(p.x * width + driftX, p.y * height + driftY, size, size);
       }
+      context.fill();
+      context.globalAlpha = 1;
     }
     function resize() {
       if (disposed) return;
       const rect = frame.getBoundingClientRect();
       width = Math.max(1, rect.width); height = Math.max(1, rect.height);
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const dpr = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2600000 / (width * height)));
       field.width = Math.round(width * dpr); field.height = Math.round(height * dpr);
       context?.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const columns = Math.max(10, Math.min(60, Math.round(width / 14)));
-      const rows = Math.max(10, Math.min(60, Math.round(height / 14)));
-      points = [];
-      for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
-        const index = row * columns + col;
-        const noise = Math.abs(Math.sin((index + 1) * 12.9898 + row * 78.233) * 43758.5453) % 1;
-        points.push({ x: (col + .5) / columns, y: (row + .5) / rows, energy: noise,
-          phase: noise * Math.PI * 2, speed: .7 + noise, size: 1 + noise * .7, cool: index % 11 === 0 });
-      }
       draw(performance.now());
     }
     function tick(now) {
       raf = 0;
       if (disposed || reduced() || document.hidden) return;
-      if (now - lastDraw >= 40) { draw(now); lastDraw = now; }
+      if (now - lastDraw >= 1000 / 30 - 1) { draw(now); lastDraw = now; }
       raf = requestAnimationFrame(tick);
     }
     function motionChanged() {
@@ -510,25 +514,20 @@
       window.removeEventListener("pagehide", dispose);
       signal?.removeEventListener("abort", dispose);
       frame.classList.remove("is-generating");
-      frame.removeAttribute("aria-busy");
-      image.style.filter = "none"; image.style.opacity = "1";
-      veil.remove(); points = [];
+      frame.classList.remove("is-revealing");
+      veil.remove();
     }
     async function finish(url, alt) {
       const ready = new Image();
       ready.src = url;
       await withSignal(ready.decode(), signal);
-      if (disposed) throw new DOMException("Image creation stopped.", "AbortError");
+      if (disposed) return;
       finishing = true;
       image.src = url; image.alt = alt;
-      counter.textContent = "100%"; label.textContent = "Image ready"; detail.textContent = "Finished on this device";
+      counter.textContent = "100%"; label.textContent = "Image ready"; detail.textContent = "Saved on this device";
       line.setAttribute("aria-valuenow", "100"); fill.style.width = "100%";
-      frame.setAttribute("aria-busy", "false");
-      pulse = performance.now();
-      await withSignal(pause(900), signal);
       frame.classList.add("is-revealing");
-      await withSignal(pause(550), signal);
-      if (disposed) throw new DOMException("Image creation stopped.", "AbortError");
+      await withSignal(pause(680), signal);
       dispose();
     }
     const sizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
@@ -544,8 +543,138 @@
     signal?.addEventListener("abort", dispose, { once: true });
     resize(); update({ stage: "load" }); motionChanged();
     if (signal?.aborted) dispose();
-    return { update, finish, dispose, setArtwork(url) { if (!disposed && !finishing && url) image.src = url; } };
+    return { update, setProgress, finish, dispose };
   }
 
-  window.AtlasPoem3 = { prepare, isReady, unload, generate, loadPreview, download, exportImageData, restoreImage, progressInfo, progressText, createGenerationOverlay, withSignal };
+  function openViewer(source, { opener, imageId, filename, onError } = {}) {
+    if (!source.currentSrc || !source.naturalWidth || document.querySelector(".poem3-viewer[open]")) return;
+    const dialog = document.createElement("dialog");
+    dialog.className = "poem3-viewer";
+    dialog.setAttribute("aria-label", "Generated image viewer");
+    dialog.innerHTML = `
+      <header class="poem3-viewer-toolbar">
+        <div class="poem3-viewer-title"><strong>Image 1.1</strong><span></span></div>
+        <div class="poem3-viewer-controls">
+          <button type="button" aria-label="Zoom out" title="Zoom out" class="zoom-out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <select aria-label="Image zoom">
+            <option value=".5">50%</option><option value=".75">75%</option>
+            <option value="fit" selected>Fit</option><option value="1">100%</option>
+            <option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option>
+          </select>
+          <button type="button" aria-label="Zoom in" title="Zoom in" class="zoom-in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+          <button type="button" class="poem3-viewer-download" aria-label="Download image" title="Download image">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.75v11.5M7.5 10.75 12 15.25l4.5-4.5M5 19.25h14"/></svg>
+          </button>
+          <button type="button" class="poem3-viewer-close" aria-label="Close image" title="Close image">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </header>
+      <div class="poem3-viewer-viewport" tabindex="0" aria-label="Image preview"></div>`;
+    const viewport = dialog.querySelector(".poem3-viewer-viewport");
+    const zoom = dialog.querySelector("select");
+    const close = dialog.querySelector(".poem3-viewer-close");
+    const image = document.createElement("img");
+    let { naturalWidth: width, naturalHeight: height } = source;
+    image.src = source.currentSrc;
+    image.alt = source.alt;
+    image.draggable = false;
+    dialog.querySelector(".poem3-viewer-title span").textContent = width + " × " + height;
+    viewport.append(image);
+    const gallery = [...document.querySelectorAll(".poem3-image-open:enabled img")].filter(item => item.naturalWidth);
+    if (gallery.length > 1 && gallery.includes(source)) {
+      const strip = document.createElement("nav");
+      strip.className = "poem3-thumbnails";
+      strip.setAttribute("aria-label", "Images in this chat");
+      for (const item of gallery) {
+        const thumb = document.createElement("button");
+        thumb.type = "button";
+        thumb.setAttribute("aria-pressed", String(item === source));
+        const preview = new Image();
+        preview.src = item.currentSrc;
+        preview.alt = item.alt;
+        thumb.append(preview);
+        thumb.onclick = () => {
+          strip.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+          thumb.setAttribute("aria-pressed", "true");
+          opener = item.closest("button");
+          ({ imageId, filename } = opener.dataset);
+          width = item.naturalWidth;
+          height = item.naturalHeight;
+          image.src = item.currentSrc;
+          image.alt = item.alt;
+          dialog.querySelector(".poem3-viewer-title span").textContent = width + " × " + height;
+          zoom.value = "fit";
+          sizeImage(true);
+        };
+        strip.append(thumb);
+      }
+      dialog.append(strip);
+
+    }
+
+    function sizeImage(center = false) {
+      const inset = 24;
+      const factor = zoom.value === "fit"
+        ? Math.min((viewport.clientWidth - inset) / width, (viewport.clientHeight - inset) / height)
+        : Number(zoom.value);
+      image.style.width = Math.max(1, Math.floor(width * factor)) + "px";
+      image.style.height = Math.max(1, Math.floor(height * factor)) + "px";
+      if (center) viewport.scrollTo((viewport.scrollWidth - viewport.clientWidth) / 2,
+        (viewport.scrollHeight - viewport.clientHeight) / 2);
+    }
+    const resize = new ResizeObserver(() => sizeImage());
+    function stepZoom(direction, event) {
+      const rect = image.getBoundingClientRect();
+      const factor = rect.width / width;
+      const levels = [...zoom.options].filter(o => o.value !== "fit");
+      const option = (direction > 0 ? levels : levels.reverse()).find(o => (Number(o.value) - factor) * direction > .002);
+      if (!option) return;
+      zoom.value = option.value;
+      sizeImage(!event);
+      if (event) {
+        const next = image.getBoundingClientRect();
+        viewport.scrollBy(next.left + (event.clientX - rect.left) * next.width / rect.width - event.clientX,
+          next.top + (event.clientY - rect.top) * next.height / rect.height - event.clientY);
+      }
+    }
+    dialog.querySelector(".zoom-in").onclick = () => stepZoom(1);
+    dialog.querySelector(".zoom-out").onclick = () => stepZoom(-1);
+    viewport.addEventListener("wheel", event => {
+      event.preventDefault();
+      if (event.deltaY) stepZoom(-Math.sign(event.deltaY), event);
+    }, { passive: false });
+    zoom.onchange = () => sizeImage(true);
+    image.ondblclick = () => { if (zoom.value === "fit") stepZoom(1); else { zoom.value = "fit"; sizeImage(true); } };
+    close.onclick = () => dialog.close();
+    dialog.querySelector(".poem3-viewer-download").onclick = () => download(imageId, filename).catch(onError);
+
+    let pan = null;
+    viewport.addEventListener("pointerdown", event => {
+      if (event.pointerType !== "mouse" || event.button !== 0 || zoom.value === "fit" ||
+          (viewport.scrollWidth <= viewport.clientWidth && viewport.scrollHeight <= viewport.clientHeight)) return;
+      // Let scrollbar drags use the browser interaction.
+      const rect = viewport.getBoundingClientRect();
+      if (event.clientX >= rect.left + viewport.clientWidth || event.clientY >= rect.top + viewport.clientHeight) return;
+      pan = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
+      viewport.setPointerCapture(event.pointerId);
+    });
+    viewport.addEventListener("pointermove", event => {
+      if (pan) viewport.scrollTo(pan.left + pan.x - event.clientX, pan.top + pan.y - event.clientY);
+    });
+    viewport.addEventListener("lostpointercapture", () => { pan = null; });
+    dialog.addEventListener("close", () => {
+      resize.disconnect();
+      dialog.remove();
+      opener?.focus({ preventScroll: true });
+    }, { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.querySelector('.poem3-thumbnails [aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+    resize.observe(viewport);
+    sizeImage();
+    close.focus();
+  }
+
+  window.AtlasPoem3 = { prepare, isReady, unload, generate, loadPreview, download, exportImageData, restoreImage, progressInfo, progressText, generationProgress, createGenerationOverlay, openViewer, withSignal };
 })();

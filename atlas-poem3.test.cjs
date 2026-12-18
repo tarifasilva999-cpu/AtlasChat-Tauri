@@ -28,7 +28,11 @@ function setup({ reduced = false, decode = Promise.resolve(), save, gpuDone = Pr
     removeAttribute(key) { delete this.attrs[key]; }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); this.isConnected = false; }
     getBoundingClientRect() { return { width: 320, height: 320 }; }
-    getContext() { return { clearRect() {}, fillRect() {}, setTransform() {} }; }
+    getContext() {
+      this.dots = new Map();
+      return { clearRect: () => this.dots.clear(), beginPath() {}, moveTo() {}, fill() {}, setTransform() {},
+        arc: (x, y, radius) => this.dots.set(x + ',' + y, radius) };
+    }
   }
   class Observer {
     constructor(callback) { this.callback = callback; observers.push(this); }
@@ -79,6 +83,21 @@ function setup({ reduced = false, decode = Promise.resolve(), save, gpuDone = Pr
     detail: copy.children[4], observers, frames, timers, document, media, engine,
     emit: event => emit(event) };
 }
+
+test('halftone wave changes dot sizes on a stationary grid across the frame', () => {
+  const { frame, frames, overlay } = setup();
+  const dots = frame.children[1].children[0].dots;
+  const initial = new Map(dots);
+  frames.values().next().value(1100);
+  assert.ok(dots.has('3,317') && dots.has('315,317'));
+  assert.ok([...dots].some(([key, radius]) => initial.has(key) && Math.abs(initial.get(key) - radius) > .5));
+  for (const key of dots.keys()) {
+    const [x, y] = key.split(',').map(Number);
+    assert.equal(x % 6, 3);
+    assert.equal((320 - y) % 6, 3);
+  }
+  overlay.dispose();
+});
 
 test('native image pipeline forwards progress and saves the generated image', async () => {
   let listener, cancelled = 0;

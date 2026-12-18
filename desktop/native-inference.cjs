@@ -375,7 +375,10 @@ class NativeInference {
         const plan = await this.fitReply(server, messages, options, value, AbortSignal.any([signal, AbortSignal.timeout(20000)]));
         messages = [messages[0], ...messages.slice(plan.historyStart)];
         promptTokens = plan.promptTokens;
-        maxTokens = plan.maxTokens;
+        // For interactive replies the effort budget reserves space during history
+        // selection. Once the real prompt is measured, use all remaining slots.
+        maxTokens = value.useContextRoom === true
+          ? server.contextWindow - promptTokens - 8 : plan.maxTokens;
       }
       const temperature = Math.max(0, Math.min(1, Number(value.temperature) || 0));
       this.emit({ type: 'reply-phase', id, detail: value.kind === 'summary' ? 'Organizing earlier messages…' : 'Waiting for the first response…' });
@@ -409,7 +412,7 @@ class NativeInference {
             type: 'object', properties: { html: { type: 'string' } }, required: ['html'], additionalProperties: false
           } } } : {}),
           top_p: 0.9, min_p: 0, repeat_penalty: 1.1, ...options,
-          ...(options.chat_template_kwargs.enable_thinking ? { reasoning_budget_tokens: Math.floor(maxTokens / 3) } : {}) })
+          ...(options.chat_template_kwargs.enable_thinking ? { reasoning_budget_tokens: Math.floor(Math.min(maxTokens, replyLimit(value.max_tokens)) / 3) } : {}) })
       });
       if (!response.ok || !response.body) {
         const detail = await response.json().catch(() => null);

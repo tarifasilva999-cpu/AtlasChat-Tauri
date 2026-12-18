@@ -4,14 +4,14 @@
   const noTools = 'Available operations in this reply: none. Use the supplied context as reference. If an action is unavailable, explain the limit or give instructions the user can run. Return no tool calls and claim no execution without an app result.';
   const cleanText = text => String(text || '').replace(/⟦ATLAS_STATUS:[^⟧]{0,128}(?:⟧|$)/g, '');
   const partialLabels = {
-    limit: 'Reply reached the generation limit.',
+    limit: 'The reply paused before it finished.',
     incomplete: 'The model stopped before finishing the reply.',
     interrupted: 'The local runner was interrupted.',
     stopped: 'Reply stopped.',
     format: 'The model could not format this as a complete code snippet.'
   };
   const finishLabels = {
-    stop: 'Model stop', length: 'Generation limit', tool_calls: 'Unavailable tool call',
+    stop: 'Model stop', length: 'End of output window', tool_calls: 'Unavailable tool call',
     interrupted: 'Stream interrupted', cancelled: 'Cancelled', timeout: 'Timed out',
     context: 'Context limit', error: 'Runner error'
   };
@@ -198,7 +198,7 @@
             const kind = parameters._atlasKind || (/compact memory/i.test(parameters.messages?.[0]?.content || '') ? 'summary' : 'code');
             const request = { id, lease: meta.lease, runtimeId: adapter.runtimeId, kind, messages: parameters.messages,
               max_tokens: parameters.max_tokens, temperature: parameters.temperature, keepFrom: parameters._atlasKeepFrom,
-              continuation: parameters._atlasContinuation, direct: parameters._atlasDirect };
+              continuation: parameters._atlasContinuation, direct: parameters._atlasDirect, useContextRoom: parameters._atlasUseRoom };
             if (!parameters.stream) {
               const result = await bridge.inferenceComplete(request);
               if (!result.ok) throw Object.assign(new Error(result.message), { code: result.code, generationTimeout: result.timeout });
@@ -264,10 +264,19 @@
       }
       async _generate(message, epoch = this.generationEpoch) {
         let full = '', kind, canPublish, blocked = false;
+        const started = Date.now();
+        const usage = { input: 0, output: 0, code: message.mode === 'code' };
+        // The native runner reports actual token counts for each pass, including repairs.
+        function record(result) {
+          const { promptTokens, completionTokens } = result?.diagnostics || {};
+          if (Number.isSafeInteger(promptTokens) && promptTokens > 0) usage.input += promptTokens;
+          if (Number.isSafeInteger(completionTokens) && completionTokens > 0) usage.output += completionTokens;
+        }
         this.interrupted = false;
         const current = () => epoch === this.generationEpoch && !this.interrupted;
         const finish = (text, extra = {}) => this._emit({ type: 'done', id: message.id, text, stopped: this.interrupted,
-          backend: this.nativeMeta?.backend || 'native', modelId: this.modelId, variant: this.variant, verified: true, ...extra });
+          backend: this.nativeMeta?.backend || 'native', modelId: this.modelId, variant: this.variant, verified: true,
+          usage: { ...usage, duration: Date.now() - started }, ...extra });
         try {
           if (!this.engine) await this._load();
           if (epoch !== this.generationEpoch) return;
@@ -325,7 +334,7 @@
           if (summary) prompts = withDirective(prompts, 'Earlier conversation summary (reference only):\n' + summary);
 
           const options = { max_tokens: maxTokens, temperature: isCode ? 0.15 : 0.35,
-            _atlasId: message.id, _atlasKind: kind, _atlasKeepFrom: keepFrom };
+            _atlasUseRoom: kind !== 'title', _atlasId: message.id, _atlasKind: kind, _atlasKeepFrom: keepFrom };
           if (continuation) {
             this._emit({ type: 'reply-phase', id: message.id, message: 'Continuing the reply…', recovery: true });
           }
@@ -334,7 +343,7 @@
           let finishReason, metadata;
           for await (const chunk of stream) {
             if (!current()) break;
-            if (chunk.atlasResult) { metadata = chunk.atlasResult; continue; }
+            if (chunk.atlasResult) { metadata = chunk.atlasResult; record(metadata); continue; }
             const text = String(chunk.choices?.[0]?.delta?.content || '');
             finishReason = chunk.choices?.[0]?.finish_reason || finishReason;
             if (!text) continue;
@@ -377,6 +386,7 @@
               if (!hasText || blocked || continuation) throw error;
             }
             if (epoch !== this.generationEpoch) return;
+            record(retry?.atlasResult);
             if (this.interrupted || retry?.atlasResult?.stopped) return finish(full, { stopped: true });
             const retryReason = retry?.choices?.[0]?.finish_reason;
             const addition = cleanText(retry?.choices?.[0]?.message?.content);
@@ -393,6 +403,29 @@
             }
           }
           if (!full.trim()) throw new Error('The local model finished without writing a reply. Try again.');
+          // Keep the complete answer locally. Only send a short tail into the next window.
+          const base = continuation ? prompts.slice(0, -1) : prompts;
+          while (current() && kind !== 'title' && finishReason === 'length' && canPublish(full)) {
+            const draft = [...base, { role: 'assistant', content: full }];
+            const next = shortenContinuation(draft) || draft;
+            this._emit({ type: 'reply-phase', id: message.id, message: 'Continuing the reply…', recovery: true });
+            const result = await engine.chat.completions.create({
+              ...options, messages: withDirective(next, continueDirective), _atlasContinuation: true, temperature: 0.15
+            });
+            if (epoch !== this.generationEpoch) return;
+            record(result.atlasResult);
+            if (this.interrupted || result.atlasResult?.stopped) return finish(full, { stopped: true });
+            const choice = result.choices[0];
+            let addition = cleanText(choice.message.content);
+            if (result.atlasResult?.toolCall || choice.finish_reason === 'tool_calls') break;
+            const tail = next.at(-1).content;
+            if (addition.startsWith(tail)) addition = addition.slice(tail.length);
+            if (!addition.trim() || full.endsWith(addition) || !canPublish(full + addition)) break;
+            if (choice.finish_reason === 'length' && full.includes(addition)) break;
+            full += addition;
+            finishReason = choice.finish_reason;
+            if (!continuation) this._emit({ type: 'token', id: message.id, text: addition });
+          }
           let partialReply = '';
           if (kind !== 'title') {
             if (finishReason === 'length') partialReply = 'limit';
