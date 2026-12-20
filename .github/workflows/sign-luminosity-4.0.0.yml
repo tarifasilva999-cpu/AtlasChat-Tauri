@@ -1,0 +1,45 @@
+name: Sign Luminosity 4.0.0 Windows artifacts
+
+on:
+  push:
+    branches:
+      - codex/luminosity-4.0.0
+
+permissions:
+  contents: read
+
+jobs:
+  sign-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: v4.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+      - run: npm ci
+      - name: Build and sign the Windows release
+        run: npm exec -- tauri build --ci
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Package the standalone CLI
+        run: node scripts/package-cli.cjs
+      - name: Export installers and updater signatures
+        uses: actions/upload-artifact@v4
+        with:
+          name: luminosity-4.0.0-windows
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            src-tauri/target/release/bundle/nsis/Luminosity_4.0.0_x64-setup.exe
+            src-tauri/target/release/bundle/nsis/Luminosity_4.0.0_x64-setup.exe.sig
+            src-tauri/target/release/bundle/msi/Luminosity_4.0.0_x64_en-US.msi
+            src-tauri/target/release/bundle/msi/Luminosity_4.0.0_x64_en-US.msi.sig
+            dist/atlas-cli-win-x64.zip
