@@ -886,7 +886,7 @@ html.desktop-app .desktop-window-mark{display:none}
 .image-format-controls select:hover{border-color:var(--muted);color:var(--text)}
 @media(max-width:420px){.image-format-controls{gap:3px;margin-left:0}.image-format-controls select{height:28px;max-width:70px;padding-left:7px;padding-right:17px;font-size:10px}}
 .home-icon{filter:none}
-html[data-theme="light"] :is(.home-icon,.mobile-app-icon,.update-heading img){filter:invert(1)}
+html[data-theme="light"] :is(.home-icon,.mobile-app-icon,.update-heading img,.setup-overline img){filter:invert(1)}
 .new-chat-home h1 em{font-style:normal;color:#bb96ff}
 @supports(background-clip:text){.new-chat-home h1 em{background:linear-gradient(100deg,var(--text) 0%,#b18aff 100%);background-clip:text;-webkit-background-clip:text;color:transparent}}
 /* Non-blocking, dismissible update prompt. */

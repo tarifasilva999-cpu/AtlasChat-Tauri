@@ -1,4 +1,4 @@
-# Build and run AtlasChat
+# Build and run Luminosity
 
 ## GitHub releases
 
@@ -27,7 +27,9 @@ The frontend remains the existing HTML/CSS/JavaScript. `scripts/prepare.cjs` sta
 npm run build:desktop
 ```
 
-The x64 installer is `src-tauri/target/release/bundle/nsis/AtlasChat_0.1.0_x64-setup.exe`. It installs AtlasChat separately from Electron Atlas. The installer uses the existing system WebView2 runtime; it does not include an offline WebView2 installer. The build is unsigned.
+The Windows x64 installers are `Luminosity_<version>_x64-setup.exe` in `src-tauri/target/release/bundle/nsis` and `Luminosity_<version>_x64_en-US.msi` in the sibling `msi` folder. The installer uses the existing system WebView2 runtime; it does not include an offline WebView2 installer. For a local unsigned build without updater signatures, run `npm run build:desktop -- --no-sign --config '{"bundle":{"createUpdaterArtifacts":false,"useLocalToolsDir":true}}'`.
+
+From `android`, run `./build.ps1` to create `Luminosity-<version>.apk`. The script uses the existing Android signing key when present.
 
 `npm run build:exe` builds without an installer. The executable needs its adjacent `node` and `backend` resource folders. Use the supplied `dist/AtlasChat` folder as a unit; moving only the EXE will break native operations.
 

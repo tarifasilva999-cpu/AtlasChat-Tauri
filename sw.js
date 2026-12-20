@@ -1,4 +1,4 @@
-const CACHE = "atlas-chat-native-desktop-v33";
+const CACHE = "atlas-chat-native-desktop-v35";
 const SHELL = [
   "./",
   "./index.html",
@@ -13,6 +13,8 @@ const SHELL = [
   "./atlas-inline-ui.js",
   "./atlas-native.js",
   "./atlas-web-search.js",
+  "./atlas-places.js", "./atlas-map-view.js", "./atlas-maps.css",
+  "./vendor/leaflet/dist/leaflet.js", "./vendor/leaflet/dist/leaflet.css", "./vendor/tz-lookup/tz.js",
   "./atlas-poem3.js",
   "./atlas-image-tool.js",
   "./atlas-files.js",
@@ -21,10 +23,9 @@ const SHELL = [
   "./fonts/AtlasSerif-Regular.ttf",
   "./atlas-mlc-worker.js",
   "./manifest.webmanifest",
-  "./icons/AtlasChat Mobile.png",
-  "./icons/AtlasPC.png",
-  "./icons/WebLogoICON.png",
-  "./icons/Brand/Chat White.png",
+  "./icons/Luminosity-192.png",
+  "./icons/Luminosity-512.png",
+  "./icons/Brand/Luminosity.png",
   "./icons/Brand/AtlasCode White.png",
   "./icons/Brand/AtlasAI Black.png",
   "./icons/Brand/AtlasAI White.png",

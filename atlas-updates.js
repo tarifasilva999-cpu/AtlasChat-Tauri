@@ -20,8 +20,8 @@
   function available(update) {
     if (installing) return;
     nativeUpdate = update;
-    get("updateTitle").textContent = "AtlasChat " + update.version + " is ready";
-    message.textContent = "Install the latest improvements. AtlasChat will close and reopen; your chats and models stay here.";
+    get("updateTitle").textContent = "Luminosity " + update.version + " is ready";
+    message.textContent = "Install the latest improvements. Luminosity will close and reopen; your chats and models stay here.";
     status.textContent = "Version " + update.version + " available";
     button.textContent = "Update and restart";
     progress.hidden = true;
@@ -30,7 +30,7 @@
   function showWeb(reg) {
     registration = reg || registration;
     get("updateTitle").textContent = "An update is ready";
-    message.textContent = "Refresh AtlasChat for the latest improvements. Your chats stay on this device.";
+    message.textContent = "Refresh Luminosity for the latest improvements. Your chats stay on this device.";
     button.textContent = "Update and refresh";
     show();
   }
@@ -70,19 +70,19 @@
           total = event.data?.contentLength || 0;
           progress.hidden = false;
           progress.removeAttribute("value");
-          message.textContent = "Downloading the update. Keep AtlasChat open.";
+          message.textContent = "Downloading the update. Keep Luminosity open.";
         } else if (event.event === "Progress") {
           downloaded += event.data?.chunkLength || 0;
           if (total) progress.value = Math.min(100, Math.round(downloaded / total * 100));
         } else if (event.event === "Finished") {
           progress.value = 100;
           button.textContent = "Installing…";
-          message.textContent = "Installing the update. AtlasChat will reopen automatically.";
+          message.textContent = "Installing the update. Luminosity will reopen automatically.";
         }
       });
       // On Windows the updater hands off to NSIS and exits the app itself.
     } catch (error) {
-      console.error("AtlasChat update installation failed:", error);
+      console.error("Luminosity update installation failed:", error);
       progress.hidden = true;
       message.textContent = "The update couldn’t be installed. Check your connection and try again.";
       button.textContent = "Try again";
@@ -105,7 +105,7 @@
         await registration.update();
         if (registration.waiting) showWeb(registration);
         status.textContent = registration.waiting ? "An update is ready" : "Checked for updates";
-      } else status.textContent = "Updates load when you reopen AtlasChat";
+      } else status.textContent = "Updates load when you reopen Luminosity";
     } catch {
       status.textContent = "Couldn’t check. Try again when you’re online.";
     } finally {

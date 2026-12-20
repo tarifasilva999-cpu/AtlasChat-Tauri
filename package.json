@@ -1,8 +1,8 @@
 {
   "name": "atlaschat-tauri",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "AtlasChat Tauri 2 desktop",
+  "description": "Luminosity Tauri 2 desktop",
   "scripts": {
     "desktop": "tauri dev -- --no-default-features",
     "prepare:desktop": "node scripts/prepare.cjs",

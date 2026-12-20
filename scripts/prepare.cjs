@@ -15,7 +15,7 @@ async function main() {
   }
   const instructionBundle = `(() => {\n  const profiles = ${JSON.stringify(profiles)};\n  const get = choice => profiles[['forge', 'firefly'].includes(choice) ? 'forge' : 'apex-ultra'];\n  window.AtlasModelInstructions = Object.freeze({ forChoice: choice => get(choice)?.prompt || '' });\n})();\n`;
   await fs.writeFile(path.join(ui, 'atlas-model-instructions.js'), instructionBundle);
-  for (const name of ['Atlas-CHAT.html','index.html','atlas-ui.css','atlas-account.css','atlas-account.js','atlas-usage.js','atlas-activity.js','atlas-rain.js','atlas-updates.js','atlas-web-search.js','atlas-inline-ui.js','atlas-native.js','atlas-model-context.js','atlas-poem3.js','atlas-image-tool.js','atlas-files.js','atlas-mlc-worker.js','manifest.webmanifest','icons','fonts','vendor']) {
+  for (const name of ['Atlas-CHAT.html','index.html','atlas-ui.css','atlas-account.css','atlas-account.js','atlas-usage.js','atlas-activity.js','atlas-rain.js','atlas-updates.js','atlas-web-search.js','atlas-places.js','atlas-map-view.js','atlas-maps.css','atlas-inline-ui.js','atlas-native.js','atlas-model-context.js','atlas-poem3.js','atlas-image-tool.js','atlas-files.js','atlas-mlc-worker.js','manifest.webmanifest','icons','fonts','vendor']) {
     await fs.cp(path.join(root,name),path.join(ui,name),{recursive:true});
   }
   await esbuild.build({entryPoints:[path.join(root,'tauri/updater.js')],outfile:path.join(ui,'tauri-updater.js'),bundle:true,format:'iife',platform:'browser',target:'es2020',minify:true,legalComments:'none'});
@@ -61,7 +61,6 @@ async function main() {
   await fs.cp(path.join(root,'node_modules/fflate'),path.join(backend,'node_modules/fflate'),{recursive:true});
   await fs.mkdir(path.join(resources,'node'),{recursive:true});
   await fs.copyFile(process.execPath,path.join(resources,'node/node.exe'));
-  await fs.copyFile(path.join(root,'icons/AtlasPC.png'),path.join(root,'src-tauri/icons/icon.png'));
   console.log('Existing frontend staged; native backend and Node packaged without Electron.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

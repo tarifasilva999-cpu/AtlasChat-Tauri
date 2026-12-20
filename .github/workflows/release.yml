@@ -1,4 +1,4 @@
-name: Release AtlasChat Tauri
+name: Release Luminosity
 
 on:
   push:
@@ -44,7 +44,14 @@ jobs:
             throw "Release tag '$env:GITHUB_REF_NAME' must match app version '$expectedTag'. Update src-tauri/tauri.conf.json first."
           }
 
-      - name: Build and publish release
+      - name: Read release settings
+        id: release
+        shell: pwsh
+        run: |
+          $draft = (git log -1 --format='%(trailers:key=Release-Draft,valueonly)' | Select-Object -First 1) -eq 'true'
+          "draft=$($draft.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Build and attach Windows installers
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -52,9 +59,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: AtlasChat ${{ github.ref_name }}
-          releaseBody: 'Windows release for AtlasChat Tauri.'
-          releaseDraft: false
+          releaseName: Luminosity ${{ github.ref_name }}
+          releaseBody: 'Windows release for Luminosity.'
+          releaseDraft: ${{ steps.release.outputs.draft }}
           projectPath: .
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
@@ -66,6 +73,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
+          draft: ${{ steps.release.outputs.draft }}
           files: dist/atlas-cli-win-x64.zip
 
   commits-to-release:
@@ -152,7 +160,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ steps.version.outputs.tag }}
-          releaseName: AtlasChat ${{ steps.version.outputs.tag }}
+          releaseName: Luminosity ${{ steps.version.outputs.tag }}
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseCommitish: ${{ matrix.commit }}
           releaseDraft: false

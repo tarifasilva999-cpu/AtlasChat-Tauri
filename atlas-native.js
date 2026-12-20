@@ -95,7 +95,7 @@
 
   window.createAtlasNativeAdapter = (Base, settings) => {
     const bridge = window.atlasDesktop;
-    if (!bridge?.inferenceLoad) throw new Error('Atlas desktop components are out of date. Close Atlas and reopen it from the updated folder.');
+    if (!bridge?.inferenceLoad) throw new Error('Luminosity desktop components are out of date. Close Luminosity and reopen it from the updated folder.');
     const { state, contextWindowForChoice, isPlanCandidate, isCodeRequest, hasUsableCodeResponse, choice: initialChoice, runtimeId } = settings;
     const legacyIds = { 'apex-ultra': 'atlas-native-chat',
       forge: 'atlas-native-mini', firefly: 'atlas-native-mini' };
@@ -181,9 +181,9 @@
           try {
             this.engine = await this._createEngine({ choice: previous.choice, contextWindow: previous.contextWindow });
           } catch {
-            throw new Error('The context could not be applied. Atlas kept your saved size and will reload it on the next reply.');
+            throw new Error('The context could not be applied. Luminosity kept your saved size and will reload it on the next reply.');
           }
-          throw new Error('The context could not be applied. Atlas restored the previous size.');
+          throw new Error('The context could not be applied. Luminosity restored the previous size.');
         }
         return this.nativeMeta;
       }

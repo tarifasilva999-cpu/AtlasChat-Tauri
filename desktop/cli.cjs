@@ -99,7 +99,7 @@ function modelRows() {
 }
 
 function printHelp() {
-  process.stdout.write(`AtlasChat CLI  v${version}\n\n` +
+  process.stdout.write(`Luminosity CLI  v${version}\n\n` +
     `Usage: atlas [options]\n\n` +
     `Options:\n` +
     `  -m, --model <name>  Start with a local model (default: mini)\n` +
@@ -129,11 +129,11 @@ function printWelcome(choice) {
     process.stdout.write(`│ ${paint(style, leftText)}${' '.repeat(gap)}${right ? paint('gray', right) : ''} │\n`);
   };
   process.stdout.write(`${paint('gray', line)}\n`);
-  row('AtlasChat  ·  local CLI', `v${version}`, 'bold');
+  row('Luminosity  ·  local CLI', `v${version}`, 'bold');
   row(model.label, `local  ·  ${size}`, 'cyan');
   row(`cwd  ${cwd}`);
   process.stdout.write(`${paint('gray', `╰${'─'.repeat(inner + 2)}╯`)}\n`);
-  process.stdout.write(`\n${paint('dim', 'Local chat · paste context whenever you want Atlas to see it.')}`);
+  process.stdout.write(`\n${paint('dim', 'Local chat · paste context whenever you want Luminosity to see it.')}`);
   process.stdout.write(`\n${paint('dim', 'Type a message or /help for commands.')}\n`);
 }
 
@@ -152,10 +152,10 @@ function writeAssistantText(value, lineState) {
 }
 
 async function main() {
-  if (typeof fetch !== 'function') throw new Error('AtlasChat CLI needs Node.js 20 or newer.');
+  if (typeof fetch !== 'function') throw new Error('Luminosity CLI needs Node.js 20 or newer.');
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return printHelp();
-  if (!process.stdin.isTTY) throw new Error('Run Atlas in an interactive terminal.');
+  if (!process.stdin.isTTY) throw new Error('Run Luminosity in an interactive terminal.');
 
   let choice = options.choice;
   let activeId = null;
@@ -261,7 +261,7 @@ async function main() {
 
       if (line === '/exit' || line === '/quit') break;
       if (line === '/help') {
-        process.stdout.write('\n  /model [name]  switch local models\n  /clear         clear this conversation\n  /exit          close Atlas\n');
+        process.stdout.write('\n  /model [name]  switch local models\n  /clear         clear this conversation\n  /exit          close Luminosity\n');
         continue;
       }
       if (line === '/clear') {
@@ -289,7 +289,7 @@ async function main() {
       activeId = id;
       activeKind = 'reply';
       assistantLine = { start: true };
-      process.stdout.write(`\n${paint('blue', 'Atlas')}\n`);
+      process.stdout.write(`\n${paint('blue', 'Luminosity')}\n`);
       try {
         const result = await inference.complete({ id, lease: inference.ready?.lease, kind: 'chat',
           max_tokens: 1024, temperature: 0.7, messages: history });
@@ -313,11 +313,11 @@ async function main() {
     rl.close();
     await inference.unload().catch(() => {});
     if (progressOnLine) process.stderr.write('\r\x1b[2K');
-    process.stderr.write(`${paint('dim', 'AtlasChat closed.', 'stderr')}\n`);
+    process.stderr.write(`${paint('dim', 'Luminosity closed.', 'stderr')}\n`);
   }
 }
 
 main().catch(error => {
-  process.stderr.write(`${paint('blue', 'Atlas', 'stderr')}: ${terminalSafe(error.message || error)}\n`);
+  process.stderr.write(`${paint('blue', 'Luminosity', 'stderr')}: ${terminalSafe(error.message || error)}\n`);
   process.exitCode = 1;
 });

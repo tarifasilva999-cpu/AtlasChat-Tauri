@@ -29,7 +29,7 @@
       return ['te_onnx/model.onnx','vae_onnx/r320/model.onnx','vae_onnx/r256/model.onnx','vae_onnx/r128/model.onnx','vae_onnx/bn_stats.json'].includes(relative)?new URL('./vendor/poem/static/'+relative,location.href).href:url;
     };
     return {cache:{...fallback,
-      cachedFetch:async(url,options={})=>{const local=address(url);if(!local)return fallback.cachedFetch(url,options);const r=await fetch(local,{method:options.noData?'HEAD':'GET'});if(!r.ok)throw Error('Saved Poem cache changed. Restart Atlas to check it.');const total=Number(r.headers.get('content-length'));options.onProgress?.(total,total,true);return options.noData?null:r.arrayBuffer()},
+      cachedFetch:async(url,options={})=>{const local=address(url);if(!local)return fallback.cachedFetch(url,options);const r=await fetch(local,{method:options.noData?'HEAD':'GET'});if(!r.ok)throw Error('Saved Poem cache changed. Restart Luminosity to check it.');const total=Number(r.headers.get('content-length'));options.onProgress?.(total,total,true);return options.noData?null:r.arrayBuffer()},
       cachedRange:async(url,off,len,options={})=>{const local=address(url);if(!local)return fallback.cachedRange(url,off,len,options);const r=await fetch(local,{headers:{Range:`bytes=${off}-${off+len-1}`}});return r.status===206?r.arrayBuffer():null}
     }};
   };
@@ -58,9 +58,9 @@
     }catch(error){for(const [key,value]of Object.entries(before)){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)}throw error}
     finally{db?.close()}
   })().catch(error=>{
-    console.error('Atlas data migration stopped',error);
+    console.error('Luminosity data migration stopped',error);
     const box=document.createElement('div');box.style.cssText='position:fixed;inset:20%;z-index:99999;padding:32px;background:#202020;color:#eee;border-radius:18px;font:15px system-ui';
-    box.textContent='Atlas could not complete the data migration. Your Electron data is safe. '+error.message+' Close Atlas and see migration-data and MIGRATION.md for recovery.';document.body.append(box);
+    box.textContent='Luminosity could not complete the data migration. Your Electron data is safe. '+error.message+' Close Luminosity and see migration-data and MIGRATION.md for recovery.';document.body.append(box);
     throw error;
   });
   document.addEventListener('pointerdown',event=>{

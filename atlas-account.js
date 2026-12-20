@@ -47,7 +47,7 @@ window.AtlasAccount = (() => {
     menu.innerHTML = '<div class="account-heading" role="presentation">' + identity + '</div>' +
       '<hr role="separator">' + row('profile', 'Profile') + row('usage', 'Usage &amp; Analytics') +
       '<hr role="separator">' + row('personalize', 'Personalization') + row('settings', 'Settings') +
-      '<hr role="separator">' + row('help', 'Help') + row('about', 'About AtlasChat');
+      '<hr role="separator">' + row('help', 'Help') + row('about', 'About Luminosity');
     // A transformed sidebar would otherwise contain and clip the fixed popup.
     document.body.append(menu);
     const items = [...menu.querySelectorAll('[role="menuitem"]')];

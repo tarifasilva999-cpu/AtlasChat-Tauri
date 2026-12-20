@@ -1,0 +1,329 @@
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+input, textarea { font-size: 16px; }
+button { touch-action: manipulation; }
+.desktop-window-controls, .desktop-app-actions, .desktop-window-mark { display: none !important; }
+.main, .composer-wrap, .thread, .settings-content { min-width: 0; }
+.thread { overflow-wrap: anywhere; }
+.thread pre { overflow-x: auto; }
+#thread img { max-width: 100%; }
+#modelPicker, #effortPicker, #mentionMenu { max-height: calc(100dvh - 84px) !important; overflow-y: auto; }
+@media (pointer: coarse) {
+  .rail-button, .composer-tools, #send { min-width: 40px; min-height: 40px; }
+  .message-action { min-width: 34px; min-height: 34px; }
+  .composer #input { font-size: 16px; max-height: 26dvh; }
+  .settings-modal { max-height: 100dvh; }
+  .setup-overlay { overflow-y: auto; }
+}
+@media (max-height: 490px) {
+  .new-chat-home { min-height: 0; padding-block: 8px; }
+  .new-chat-home h1 { font-size: clamp(20px, 7vh, 30px); }
+  .composer #input { min-height: 26px; max-height: 20dvh; }
+  .settings-panel, .setup-card { max-height: 96dvh; overflow-y: auto; }
+  .composer-wrap { padding-block: 4px; }
+}
+@media (max-height: 255px) {
+  .rail, .new-chat-home { display: none !important; }
+  :root { --header-h: 0px !important; }
+}
+@media (max-width: 430px) {
+  #composer { column-gap: 3px !important; }
+  #modelPickerTrigger { padding-inline: 3px !important; gap: 3px !important; }
+  #modelPickerTrigger .model-picker-trigger-copy { gap: 3px; }
+  #modelPickerCurrent, #effortPickerCurrent { font-size: 11px !important; }
+  .composer-dock { padding-inline: 6px !important; }
+}
+@media (max-width: 359px) {
+  #effortPickerCurrent { display: none; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .new-chat-home { transform: translateY(12px); }
+  .setup-content { max-height: 95dvh; overflow-y: auto; }
+}
+.setup-content #setupModel { flex-wrap: wrap; }
+.setup-content #setupModelDetail { max-width: none; width: 100%; margin-left: 34px; text-align: left; }
+@media (orientation: landscape) and (max-height: 480px) {
+  #setupOverlay { padding: 8px; }
+  #setupOverlay .setup-content { width: min(620px,96vw); padding: 16px 20px; }
+  .setup-content .setup-copy, .setup-content #setupApp, .setup-content #setupRuntime { display: none; }
+  .setup-content .setup-overline { margin-bottom: 6px; }
+  .setup-content .setup-overline img { width: 22px; height: 22px; }
+  .setup-content h1 { font-size: 20px; margin: 0; }
+  .setup-content .setup-progress-track { margin: 10px 0; }
+  .setup-content .setup-step { padding-block: 4px; min-height: 32px; gap: 5px; }
+  .setup-content #setupModelDetail { width: auto; margin-left: auto; }
+  .setup-content .setup-foot { margin-top: 8px; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .composer-note { display: none !important; }
+  .composer-dock { padding: 5px 8px !important; }
+  #composer {
+    display: grid !important;
+    grid-template-columns: auto minmax(0,1fr) auto auto !important;
+    grid-template-areas: "tools input models controls" !important;
+    grid-template-rows: auto !important;
+    align-items: center !important;
+    gap: 6px !important;
+    min-height: 0 !important;
+  }
+  #composer:has(#attachmentTray:not([hidden])) {
+    grid-template-areas: "files files files files" "tools input models controls" !important;
+    grid-template-rows: auto auto !important;
+  }
+  #composerTools { grid-area: tools !important; }
+  #composer .model-picker-anchor { grid-area: models !important; }
+  #composer .composer-controls { grid-area: controls !important; }
+  #composer #input {
+    grid-area: input !important;
+    min-height: 32px !important;
+    max-height: max(32px, 18dvh) !important;
+    padding-block: 5px !important;
+    align-self: center !important;
+  }
+  #attachmentTray { max-height: 20dvh; overflow-y: auto; }
+}
+@media (max-height: 200px) {
+  #composer #modelPickerTrigger { padding-inline: 2px !important; }
+  .composer-wrap { padding-block: 2px !important; }
+}
+/* Android settings use the available window above the system navigation inset. */
+#settingsModal { padding: 0 !important; align-items: stretch; }
+#settingsModal .settings-panel {
+  position: relative; display: flex; flex-direction: column;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: none; border-radius: 0;
+  overflow: hidden; background: var(--bg); box-shadow: none;
+}
+#settingsModal .settings-panel-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  min-height: 58px; padding: 6px 12px 6px 20px; border: 0;
+}
+#settingsModal .panel-close { width: 42px; height: 42px; border-radius: 50%; background: var(--surface-2); }
+#settingsModal .settings-content {
+  flex: 1; width: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px max(18px, calc((100% - 660px)/2)) 108px;
+  scroll-padding-bottom: 104px;
+}
+#settingsModal .settings-nav {
+  position: absolute; z-index: 5; inset: auto auto 14px 50%; transform: translateX(-50%);
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px;
+  width: min(344px,calc(100% - 32px)); height: auto; padding: 5px;
+  border-radius: 25px; border: 1px solid var(--line);
+  background: color-mix(in srgb,var(--surface) 94%,transparent);
+  backdrop-filter: blur(20px); box-shadow: 0 5px 22px #0002;
+}
+#settingsModal .settings-tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; padding: 6px 0; font-size: 11px; line-height: 14px; min-height: 54px;
+  border: 0; border-radius: 20px; box-shadow: none; color: var(--muted);
+}
+#settingsModal .settings-tab svg { display: block; width: 20px; height: 20px; color: inherit; }
+#settingsModal .settings-tab[aria-selected=true] { color: var(--text); background: var(--surface-2); }
+#settingsModal .settings-group { margin-bottom: 22px; }
+#settingsModal .settings-theme, #settingsModal .motion-card { border-radius: 14px; }
+#settingsModal .settings-secondary { border-radius: 18px; min-height: 38px; padding-inline: 14px; }
+#settingsModal .settings-pane-title { display: none; }
+#settingsModal .settings-row { gap: 14px; padding-block: 12px; }
+.composer-dock { border-radius: 19px !important; }
+#composerTools { border-radius: 13px !important; }
+#send { border-radius: 50% !important; }
+@media (max-height: 480px) {
+  #settingsModal .settings-panel-head { min-height: 44px; padding-block: 2px; }
+  #settingsModal .settings-nav { bottom: 7px; width: 300px; padding: 3px; }
+  #settingsModal .settings-tab { min-height: 42px; gap: 2px; padding: 3px; }
+  #settingsModal .settings-tab svg { width: 17px; height: 17px; }
+  #settingsModal .settings-content { padding-bottom: 78px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-reduce-motion=true]) { --mobile-ease: cubic-bezier(.22,.82,.22,1); }
+  html[data-motion=linear] { --mobile-ease: linear; }
+  html:not([data-reduce-motion=true]) #settingsModal.show .settings-panel { animation: mobile-appear .27s var(--mobile-ease) both; }
+  html:not([data-reduce-motion=true]) #settingsModal .settings-pane:not([hidden]) { animation: mobile-appear .21s var(--mobile-ease) both; }
+  html:not([data-reduce-motion=true]) :is(.settings-tab,.composer-tools,#send,.rail-button,.model-option,.history-item) {
+    transition: background-color .2s, color .2s, scale .17s var(--mobile-ease);
+  }
+  html:not([data-reduce-motion=true]) :is(.settings-tab,.composer-tools,#send,.rail-button,.model-option,.history-item):active { scale: .95; }
+}
+@keyframes mobile-appear { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* The account menu opens below the top rail on phones. */
+.app:not(.sidebar-open) #accountCompact {
+  position: fixed; inset: 9px 12px auto auto; width: 40px; height: 40px; z-index: 48;
+}
+#accountCompact .account-avatar { width: 36px; height: 36px; }
+body:has(#accountCompact[aria-expanded=true]) #accountMenu {
+  top: 58px !important; bottom: auto !important; max-height: calc(100dvh - 70px) !important; overflow-y: auto;
+}
+.app:not(.sidebar-open) .composer-wrap { padding-inline: 14px; }
+.rail { border-bottom: 0 !important; padding-inline-end: 62px !important; }
+#headerTheme { display: none; }
+#railToggle, #mobileNewChat { border-radius: 50%; background: var(--surface-2); }
+#railToggle svg { width: 21px; height: 21px; }
+#mobileNewChat { margin-inline: 4px 8px; }
+#workspaceTitle { font-size: 14px; font-weight: 500; }
+.app .sidebar { border-radius: 0 22px 22px 0; padding-inline: 12px; }
+.sidebar #newChat { min-height: 46px; padding-inline: 14px; border-radius: 23px; background: var(--surface-2); }
+#chatHistory .history-item { min-height: 46px; border-radius: 14px; padding-left: 14px; }
+#chatHistory .history-title { font-size: 15px; }
+.sidebar-conversations-head { margin-top: 14px; padding-block: 6px; border-top: 1px solid var(--line); }
+.sidebar-conversations-head .sidebar-label { font-size: 14px; font-weight: 550; }
+.app .composer-dock { border-radius: 25px !important; background: var(--surface-2); box-shadow: none; }
+#composerTools { border: 0; background: transparent; }
+#composerTools svg { width: 22px; height: 22px; }
+#composer .model-picker-anchor { margin-left: auto; }
+#composer #modelPickerTrigger { padding: 4px 8px !important; min-height: 40px; }
+#composer #modelPickerCurrent, #composer #effortPickerCurrent { font-size: 13px !important; }
+#composer #modelPickerCurrent { font-weight: 600 !important; }
+#settingsModal .settings-panel-head { position: relative; justify-content: center; }
+#settingsModal .settings-panel-head .panel-close { position: absolute; left: 14px; }
+#settingsModal #settingsTitle { font-size: 17px; font-weight: 550; }
+#settingsModal .settings-nav { background: color-mix(in srgb,var(--surface-2) 91%,transparent); }
+#settingsModal .settings-tab[aria-selected=true] { background: color-mix(in srgb,var(--text) 10%,var(--surface-2)); }
+#settingsModal .settings-group:not(fieldset) { border-radius: 18px; padding: 14px; background: var(--surface); }
+@media (max-height: 235px) {
+  #accountCompact, #latestMessage { display: none !important; }
+}
+@media (pointer: coarse) {
+  .atlas-tooltip:not(.has-details) { display: none; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #settingsModal .settings-content { margin-bottom: 62px; padding-bottom: 12px; }
+  #settingsModal .settings-panel-head { min-height: 46px; }
+  #settingsModal .settings-panel-head .panel-close { width: 36px; height: 36px; }
+}
+
+#setupOverlay { background: var(--bg); }
+#settingsModal .settings-panel-head { background: var(--bg); }
+:root[data-oled=true][data-theme=dark] {
+  --bg: #000; --sidebar: #080808; --surface: #101012; --surface-2: #1b1b1e;
+  --line: #29292d; --line-2: #36363b;
+}
+#settingsTheme .settings-themes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+#settingsTheme .preview-oled { background: #000; }
+#settingsTheme .preview-system { background: linear-gradient(115deg,#eeeef4 50%,#18181a 50%); }
+.system-dark-style:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 14px; }
+.system-dark-style select { min-height: 42px; border: 1px solid var(--line); border-radius: 12px; padding-inline: 10px; color: var(--text); background: var(--surface); }
+.main > .home-rain { mask-image: radial-gradient(ellipse 64% 52% at 50% 47%,transparent 19%,#0005 52%,#000 93%); }
+#composer .model-picker-anchor { margin: 0 auto 0 0; }
+#composer #modelPickerTrigger { justify-content: flex-start; }
+#composer #effortPickerCurrent::before { content: none; }
+#composer #modelPickerTrigger > svg { display: none; }
+#composer .model-picker-trigger-copy { gap: 5px; }
+#composer #effortPicker, #composer #modelPicker {
+  position: fixed !important; inset: auto auto calc(var(--composer-height) + 8px) 50% !important;
+  translate: -50% 0; width: min(370px,calc(100vw - 32px)) !important;
+  max-height: calc(100dvh - var(--composer-height) - 16px) !important;
+  border-radius: 22px; padding: 10px 14px 14px;
+}
+#effortPicker .effort-summary { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin: 0 0 8px; }
+#effortPicker .effort-summary > div { grid-column: 2; display:flex; align-items:center; justify-content:center; gap:5px; position:relative; }
+#effortPicker #showModelList { order:-1; font-size:16px; font-weight:600; color:var(--text); padding:0; }
+#effortPicker #showModelList span { display:none; }
+#effortPicker #showModelList::after { content:""; position:absolute; inset:0; }
+#effortPicker #effortValue { font-size:16px; font-weight:400; color:var(--text-2); pointer-events:none; }
+#effortPicker #effortValue::after { content:" ›"; color:var(--muted); }
+#effortPicker #resetEffort { width:40px; height:40px; }
+#effortPicker .effort-range-wrap { height:48px; border-radius:24px; margin:0; border:0; }
+#effortPicker .effort-range-wrap::before { width:calc(40px + (100% - 48px)*var(--effort-progress-ratio)); inset:5px auto 5px 5px; background:#8263d2; }
+#effortPicker .effort-range-wrap::after { width:32px; height:32px; top:8px; left:calc(8px + (100% - 48px)*var(--effort-progress-ratio)); background:white; pointer-events:none; }
+#effortPicker .effort-ticks { inset:0 21px; }
+#effortPicker .effort-ticks i { width:6px; height:6px; background:var(--text); opacity:.28; }
+#effortPicker #effortRange::-webkit-slider-thumb { width:48px; height:48px; }
+#effortPicker #effortRange:focus-visible { outline: 2px solid #967cdf; outline-offset: 2px; border-radius: 24px; }
+@media (pointer:coarse) {
+  #effortPicker #effortRange:focus { outline:none; }
+}
+@media (max-height:200px) {
+  #composer #effortPicker, #composer #modelPicker { bottom:4px !important; max-height:calc(100dvh - 8px) !important; }
+}
+@media (orientation:landscape) and (max-height:480px) {
+  .app:has(.new-chat-home) .composer-wrap { top:auto !important; bottom:0 !important; transform:none !important; }
+  .app:has(.new-chat-home) .new-chat-home { transform: none; }
+}
+:root { --mobile-ease: cubic-bezier(.22,.82,.22,1); --control-radius:20px; --dock-inset:8px; }
+.app .composer-dock {
+  padding:var(--dock-inset) !important;
+  border-radius:calc(var(--control-radius) + var(--dock-inset)) !important;
+  border:0; box-shadow:inset 0 0 0 1px var(--line);
+}
+#composer #send, #composer #composerTools {
+  width:40px; height:40px; padding:0; border-radius:var(--control-radius) !important;
+}
+#composer .composer-controls { align-self:center; }
+#composer #composerTools { grid-area:tools !important; }
+#composer #modelPickerTrigger { border-radius:20px; }
+#composer #input { font-size:16px; }
+#composer #input::placeholder { color:var(--muted); }
+#composer .model-picker-anchor { grid-area:models; }
+#composer #effortPicker { padding:12px !important; border-radius:36px !important; }
+#composer #modelPicker { padding:8px !important; border-radius:22px !important; }
+#composer #modelPicker .model-option { border-radius:14px; min-height:42px; }
+#effortPicker .effort-range-wrap::before { border-radius:19px; background:color-mix(in srgb,var(--text) 43%,var(--surface-2)); }
+#effortPicker .effort-range-wrap::after { box-shadow:0 1px 4px #0003; }
+@media (orientation:portrait), (min-height:481px) {
+  /* Keep the button row anchored while the writing area opens above it. */
+  #composer {
+    display:grid !important; grid-template-columns:40px minmax(0,1fr) auto !important;
+    grid-template-areas:"input input input" "tools models controls" !important;
+    grid-template-rows:44px 40px !important; gap:0 4px !important;
+    align-items:center; min-height:0 !important; overflow:visible;
+  }
+  #composer #input {
+    grid-area:input; align-self:end; min-height:40px !important; padding:6px 10px !important;
+    margin:0; z-index:1;
+  }
+  #composer:has(#input:not(:placeholder-shown)) { grid-template-rows:minmax(44px,auto) 40px !important; }
+  #composer:has(#attachmentTray:not([hidden])) {
+    grid-template-areas:"input input input" "files files files" "tools models controls" !important;
+    grid-template-rows:auto auto 40px !important;
+  }
+  #composer:has(#input:placeholder-shown:not(:focus)):not(:has(#modelPickerTrigger[aria-expanded=true],#attachmentTray:not([hidden]))) {
+    grid-template-rows:0px 40px !important;
+  }
+  #composer:has(#input:placeholder-shown:not(:focus)):not(:has(#modelPickerTrigger[aria-expanded=true],#attachmentTray:not([hidden]))) #input {
+    transform:translateY(40px); width:calc(100% - 114px); margin-left:44px;
+    height:40px !important; padding:8px 4px !important;
+  }
+}
+#composer:has(#input:placeholder-shown:not(:focus)):not(:has(#modelPickerTrigger[aria-expanded=true],#attachmentTray:not([hidden]))) .model-picker-anchor {
+  opacity:0; visibility:hidden; pointer-events:none;
+}
+@media (orientation:landscape) and (max-height:480px) {
+  #composer { grid-template-areas:"tools models input controls" !important; grid-template-columns:40px auto minmax(0,1fr) auto !important; }
+  #composer:has(#attachmentTray:not([hidden])) { grid-template-areas:"files files files files" "tools models input controls" !important; }
+  #composer:has(#input:placeholder-shown:not(:focus)):not(:has(#modelPickerTrigger[aria-expanded=true])) .model-picker-anchor { width:0;overflow:hidden; }
+}
+#settingsModal #settingsTheme .settings-theme { border-radius:22px; padding:0; min-height:44px; }
+#settingsModal .settings-theme-preview { display:none; }
+#settingsModal .settings-theme-caption { padding:0 14px; min-height:42px; display:flex; align-items:center; justify-content:space-between; }
+#settingsModal .settings-font select, .system-dark-style select { border-radius:20px; padding-inline:12px; }
+#settingsModal .settings-segments { border-radius:20px; padding:4px; }
+#settingsModal .settings-segments span { border-radius:16px; }
+#settingsModal .settings-group:not(fieldset) { border-radius:24px; }
+#settingsModal #settingsMotion { min-width:0; width:100%; margin:0; padding:0; border:0; }
+#settingsModal #settingsMotion legend { float:none; display:block; margin-bottom:5px; }
+#settingsModal .mobile-toggle {
+  display:flex; align-items:center; position:relative; min-height:54px; gap:10px;
+  color:var(--text); font-size:14px; cursor:pointer;
+}
+.mobile-toggle svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.mobile-toggle + .mobile-toggle { border-top:1px solid var(--line); }
+#motionName { margin-left:auto; color:var(--muted); font-size:13px; }
+#settingsModal .mobile-toggle input { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; z-index:1; }
+.pill-switch { position:relative; width:56px; height:30px; border-radius:15px; background:color-mix(in srgb,var(--text) 18%,var(--bg)); margin-left:auto; }
+#motionName ~ .pill-switch { margin-left:0; }
+.pill-switch::before { content:""; position:absolute; inset:3px 21px 3px 3px; border-radius:12px; background:#fafafa; box-shadow:0 1px 4px #0003,inset 0 0 0 1px #ffffff80; }
+.mobile-toggle:has(:checked) .pill-switch { background:color-mix(in srgb,var(--text) 60%,var(--bg)); }
+.mobile-toggle:has(:checked) .pill-switch::before { inset-inline:21px 3px; }
+.mobile-toggle:has(:focus-visible) .pill-switch { outline:2px solid var(--text); outline-offset:3px; }
+.mobile-toggle:has(:disabled) { opacity:.45; }
+@media (prefers-reduced-motion:no-preference) {
+  html[data-reduce-motion=false] #composer { transition:grid-template-rows 290ms var(--mobile-ease); }
+  html[data-reduce-motion=false] #composer #input { transition:transform 290ms var(--mobile-ease),margin-left 290ms var(--mobile-ease),width 290ms var(--mobile-ease); }
+  html[data-reduce-motion=false] #composer .model-picker-anchor { transition:opacity 170ms var(--mobile-ease),visibility 170ms; }
+  html[data-reduce-motion=false] .pill-switch { transition:background-color 260ms var(--mobile-ease); }
+  html[data-reduce-motion=false] .pill-switch::before { transition:left 260ms var(--mobile-ease) 40ms,right 220ms var(--mobile-ease); }
+  html[data-reduce-motion=false] .mobile-toggle:not(:has(:checked)) .pill-switch::before { transition-delay:0ms,40ms; }
+  html[data-reduce-motion=false] :is(.settings-panel,.sidebar,#modelPicker,#effortPicker,.effort-range-wrap,.effort-range-wrap::before,.effort-range-wrap::after) { animation-timing-function:var(--mobile-ease) !important; transition-timing-function:var(--mobile-ease) !important; }
+}
+html[data-reduce-motion=true] *,html[data-reduce-motion=true] *::before,html[data-reduce-motion=true] *::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+
+#effortPicker .effort-range-wrap { margin:0 !important; }

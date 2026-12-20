@@ -33,7 +33,7 @@ function templateOptions(kind, value) {
   const continuation = isReply(kind) && value.continuation === true;
   const direct = isReply(kind) && value.direct === true;
   return {
-    chat_template_kwargs: { enable_thinking: !continuation && !direct && !['verify', 'summary', 'title'].includes(kind) },
+    chat_template_kwargs: { enable_thinking: !continuation && !direct && !['verify', 'summary', 'title', 'search-route'].includes(kind) },
     ...(continuation ? { continue_final_message: 'content', add_generation_prompt: false } : {})
   };
 }
@@ -394,6 +394,7 @@ class NativeInference {
               question: { type: 'string' }
             }
           } } } : {}),
+          ...(kind === 'search-route' ? { response_format: { type: 'json_object' } } : {}),
           ...(kind === 'project' ? { response_format: { type: 'json_object' } } : {}),
           ...(['project-action', 'project-edit'].includes(kind) ? { response_format: { type: 'json_object', schema: {
             type: 'object', required: ['commands', 'done'], additionalProperties: false,

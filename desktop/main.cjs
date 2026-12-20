@@ -48,7 +48,19 @@ async function chatSearch(value) {
   if (chatSearches.has(id) || chatSearches.size >= 2) throw new Error('Wait for the current web search to finish.');
   const controller = new AbortController();
   chatSearches.set(id, controller);
-  try { return await searchWeb(value.query, controller.signal); }
+  try {
+    if(value.scope==='places'){
+      if(!/^(?:(?:node|way|relation)\(id:\d{1,16}(?:,\d{1,16}){0,7}\);){1,3}$/.test(value.query))throw Error('Invalid place identifiers.');
+      const data='[out:json][timeout:5];('+value.query+');out tags;';
+      const response=await fetch('https://overpass.private.coffee/api/interpreter?'+new URLSearchParams({data}),{
+        headers:{'User-Agent':'AtlasChat/3.2 (https://github.com/tarifasilva999-cpu/AtlasChat-Tauri)',Accept:'application/json'},
+        redirect:'error',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(4500)])
+      });
+      if(!response.ok)throw Error('Place details unavailable.');
+      return await response.json();
+    }
+    return await searchWeb(value.query, controller.signal);
+  }
   finally { chatSearches.delete(id); }
 }
 app.whenReady().then(async () => {

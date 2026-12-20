@@ -35,7 +35,7 @@ async function main() {
   const appVersion = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).version;
   await fs.writeFile(path.join(stage, 'package.json'), JSON.stringify({ name: 'atlaschat-cli', version: appVersion, private: true }, null, 2) + '\n');
   await fs.writeFile(path.join(stage, 'version.json'), JSON.stringify({ version: appVersion, platform: 'win32-x64' }, null, 2) + '\n');
-  await fs.writeFile(path.join(stage, 'README.txt'), 'AtlasChat CLI for Windows x64\n\nInstall with the PowerShell command in desktop/README.md. Then open any terminal and type atlas.\n');
+  await fs.writeFile(path.join(stage, 'README.txt'), 'Luminosity CLI for Windows x64\n\nInstall with the PowerShell command in desktop/README.md. Then open any terminal and type atlas.\n');
 
   await fs.rm(output, { force: true });
   const script = '$source = Join-Path $env:ATLAS_CLI_STAGE "*"; Compress-Archive -Path $source -DestinationPath $env:ATLAS_CLI_OUTPUT -CompressionLevel Optimal -Force';

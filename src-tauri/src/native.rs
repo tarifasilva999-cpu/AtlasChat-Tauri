@@ -25,7 +25,26 @@ pub fn deny_browser_permissions(window: &tauri::WebviewWindow) -> Result<(),Stri
     window.with_webview(move |view| unsafe {
         if let Ok(core)=view.controller().CoreWebView2() {
             let callback=webview2_com::PermissionRequestedEventHandler::create(Box::new(|_,args| {
-                if let Some(args)=args { args.SetState(webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_PERMISSION_STATE_DENY)?; }Ok(())
+                use webview2_com::Microsoft::Web::WebView2::Win32::*;
+                if let Some(args) = args {
+                    // Keep WebView2's user prompt for Atlas location requests only.
+                    let mut kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
+                    let mut uri = windows::core::PWSTR::null();
+                    if args.PermissionKind(&mut kind).is_ok()
+                        && kind == COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION
+                        && args.Uri(&mut uri).is_ok()
+                    {
+                        let source = webview2_com::take_pwstr(uri);
+                        if url::Url::parse(&source).is_ok_and(|u| {
+                            matches!(u.scheme(), "http" | "https") && u.host_str() == Some("tauri.localhost")
+                                && u.port().is_none() && matches!(u.path(), "/" | "/Atlas-CHAT.html" | "/index.html")
+                        }) {
+                            return args.SetState(COREWEBVIEW2_PERMISSION_STATE_DEFAULT);
+                        }
+                    }
+                    args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY)?;
+                }
+                Ok(())
             }));
             let mut token=0;let _=core.add_PermissionRequested(&callback,&mut token);
         }
